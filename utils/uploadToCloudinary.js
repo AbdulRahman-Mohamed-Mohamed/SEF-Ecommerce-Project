@@ -1,11 +1,15 @@
 
 import cloudinary from "../config/cloudinary.js";
 
-const uploadToCloudinary = (fileBuffer) => {
+const uploadToCloudinary = async (fileBuffer) => {
+    if (!Buffer.isBuffer(fileBuffer)) {
+    throw new TypeError("A valid image Buffer is required");
+    }
+
     return new Promise((resolve, reject) => {
         const uploadStream = cloudinary.uploader.upload_stream(
             {
-                folder: "product",
+                folder: "products",
                 resource_type: "image",
             },
             (error, result) => {
@@ -25,4 +29,3 @@ const uploadToCloudinary = (fileBuffer) => {
 };
 
 export default uploadToCloudinary;
- 

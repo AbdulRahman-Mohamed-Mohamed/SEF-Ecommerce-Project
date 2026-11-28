@@ -3,11 +3,13 @@ import cloudinary from "../config/cloudinary.js";
 
 const deleteFromCloudinary = async (publicId) => {
     try {
-        if (!publicId) {
-            throw new Error("Image public_id is required");
+        if (typeof publicId !== "string" || !publicId.trim()) {
+            throw new Error("A valid image public_id is required");
         }
 
-        const result = await cloudinary.uploader.destroy(publicId);
+        const result = await cloudinary.uploader.destroy(publicId, {
+            resource_type: "image",
+        });
 
         if (result.result !== "ok") {
             throw new Error(
@@ -17,7 +19,10 @@ const deleteFromCloudinary = async (publicId) => {
 
         return result;
     } catch (error) {
-        throw new Error(`Cloudinary deletion error: ${error.message}`);
+        throw new Error(
+            `Cloudinary deletion error: ${error.message}`,
+            { cause: error }
+        );
     }
 };
 
