@@ -15,7 +15,7 @@ app.use(express.json());
 // Routes
 app.get("/", (req, res) => {
     res.json({
-        message: "SEF Ecommerce API is running"
+        message: "SEF Ecommerce API is running",
     });
 });
 
@@ -32,7 +32,7 @@ const startServer = async () => {
         app.listen(PORT, () => {
             console.log(`Server is running on port ${PORT}`);
         });
-
+        
     } catch (error) {
         console.error("Failed to start server:", error.message);
         process.exit(1);

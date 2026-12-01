@@ -16,3 +16,10 @@ export const verifyRegisterOtpSchema = Joi.object({
 
     otp: Joi.string().length(6).pattern(/^\d{6}$/).required(),
 }).unknown(false);
+
+// Validation for login
+export const loginSchema = Joi.object({
+    email: Joi.string().trim().lowercase().email().required(),
+
+    password: Joi.string().min(1).max(72, "utf8").required(),
+}).unknown(false);

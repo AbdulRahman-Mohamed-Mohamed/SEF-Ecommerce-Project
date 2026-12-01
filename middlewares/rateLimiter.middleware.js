@@ -22,3 +22,14 @@ export const verifyOtpLimiter = rateLimit({
         message: "Too many verification attempts. Please try again later.",
     },
 });
+
+// Rate limiter for user login
+export const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        message: "Too many login attempts. Please try again later.",
+    },
+});

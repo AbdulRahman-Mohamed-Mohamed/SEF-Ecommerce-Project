@@ -1,8 +1,7 @@
+
 import { model, Schema } from "mongoose";
 
 //create otp Schema
-
-
 const otpSchema = new Schema(
     {
         email: {
@@ -43,8 +42,8 @@ const otpSchema = new Schema(
         timestamps: true,
     }
 );
-//create OTP Model
 
+//create OTP Model
 const OTP = model("OTP", otpSchema);
 
 export default OTP;
