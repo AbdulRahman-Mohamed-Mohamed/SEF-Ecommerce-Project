@@ -4,6 +4,8 @@ import "dotenv/config";
 import express from "express";
 import connectDB from "./DB/mongoose.js";
 import authRoutes from "./routes/auth.routes.js";
+import cartRoutes from "./routes/cart.routes.js";
+import adminCartRoutes from "./routes/admin.cart.routes.js";
 
 const app = express();
 
@@ -21,6 +23,10 @@ app.get("/", (req, res) => {
 
 // Auth Routes
 app.use("/api/auth", authRoutes);
+
+app.use("/api/carts", cartRoutes);
+// Admin Cart Routes
+app.use("/api/admin", adminCartRoutes);
 
 // Start Server
 const startServer = async () => {
