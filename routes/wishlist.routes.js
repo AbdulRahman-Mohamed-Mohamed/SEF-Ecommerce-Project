@@ -1,24 +1,40 @@
-import { protect } from "../middlewares/auth.middleware.js";
-import {
-  getMyWishlist,
-  addToWishlist,
-  removeFromWishlist,
-  clearWishlist,
-} from "../controllers/wishlist.controller.js";
+
 import { Router } from "express";
+
+import { protect } from "../middlewares/auth.middleware.js";
+
+import {
+    getMyWishlist,
+    addToWishlist,
+    removeFromWishlist,
+    clearWishlist,
+} from "../controllers/wishlist.controller.js";
+
+import validate from "../middlewares/validate.middleware.js";
+import { productIdSchema } from "../validation/wishlist.validation.js";
 
 const router = Router();
 
-// get Wishlist
+// Get current user's wishlist
 router.get("/my", protect, getMyWishlist);
 
-// post add to wishlist
-router.post("/add/:productId", protect, addToWishlist);
+// Add product to wishlist
+router.post(
+    "/add/:productId",
+    protect,
+    validate(productIdSchema, "params"),
+    addToWishlist,
+);
 
-// delete from wishlist
-router.delete("/remove/:productId", protect, removeFromWishlist);
+// Remove product from wishlist
+router.delete(
+    "/remove/:productId",
+    protect,
+    validate(productIdSchema, "params"),
+    removeFromWishlist,
+);
 
-// clear Wishlist
+// Clear current user's wishlist
 router.delete("/clear", protect, clearWishlist);
 
 export default router;
