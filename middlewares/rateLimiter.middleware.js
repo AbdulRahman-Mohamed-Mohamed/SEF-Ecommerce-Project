@@ -33,3 +33,47 @@ export const loginLimiter = rateLimit({
         message: "Too many login attempts. Please try again later.",
     },
 });
+
+// Rate limiter for sending forgot password OTP
+export const forgotPasswordOtpLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        message: "Too many password reset OTP requests. Please try again later.",
+    },
+});
+
+// Rate limiter for verifying forgot password OTP
+export const forgotPasswordVerifyLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        message: "Too many password reset verification attempts. Please try again later.",
+    },
+});
+
+// Rate limiter for resetting password
+export const resetPasswordLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        message: "Too many password reset attempts. Please try again later.",
+    },
+});
+
+// Rate limiter for changing password
+export const changePasswordLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        message: "Too many password change attempts. Please try again later.",
+    },
+});

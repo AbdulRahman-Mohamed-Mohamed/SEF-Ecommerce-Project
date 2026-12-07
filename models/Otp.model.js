@@ -1,7 +1,8 @@
 
+
 import { model, Schema } from "mongoose";
 
-//create otp Schema
+// Create OTP Schema
 const otpSchema = new Schema(
     {
         email: {
@@ -9,7 +10,11 @@ const otpSchema = new Schema(
             required: true,
             trim: true,
             lowercase: true,
-            unique: true,
+        },
+        purpose: {
+            type: String,
+            required: true,
+            enum: ["registration", "forgot-password"],
         },
         otp: {
             type: String,
@@ -43,7 +48,13 @@ const otpSchema = new Schema(
     }
 );
 
-//create OTP Model
+// Unique OTP for each email and purpose
+otpSchema.index(
+    { email: 1, purpose: 1 },
+    { unique: true }
+);
+
+// Create OTP Model
 const OTP = model("OTP", otpSchema);
 
 export default OTP;
