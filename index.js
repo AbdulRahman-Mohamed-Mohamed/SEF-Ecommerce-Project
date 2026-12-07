@@ -4,6 +4,8 @@ import "dotenv/config";
 import express from "express";
 import connectDB from "./DB/mongoose.js";
 import authRoutes from "./routes/auth.routes.js";
+import wishlistRoutes from "./routes/wishlist.routes.js";
+import adminWishlistRoutes from "./routes/admin.wishlist.routes.js";
 
 const app = express();
 
@@ -21,6 +23,12 @@ app.get("/", (req, res) => {
 
 // Auth Routes
 app.use("/api/auth", authRoutes);
+
+//Customers Wishlist Routes
+app.use("/api/wishlists", wishlistRoutes);
+
+// Admin Wishlist Routes
+app.use("/api/admin", adminWishlistRoutes);
 
 // Start Server
 const startServer = async () => {
