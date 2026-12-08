@@ -1,4 +1,3 @@
-
 import nodemailer from "nodemailer";
 
 // Create transporter once and reuse it

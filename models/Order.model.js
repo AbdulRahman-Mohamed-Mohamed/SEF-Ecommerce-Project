@@ -1,4 +1,3 @@
-
 import { model, Schema } from "mongoose";
 
 // create order item Schema

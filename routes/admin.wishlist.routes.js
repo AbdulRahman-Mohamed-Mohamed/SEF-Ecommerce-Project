@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import { adminOnly, protect } from "../middlewares/auth.middleware.js";

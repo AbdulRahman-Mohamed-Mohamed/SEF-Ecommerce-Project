@@ -1,4 +1,3 @@
-
 import Wishlist from "../models/Wishlist.model.js";
 
 // create getAllWishlists function

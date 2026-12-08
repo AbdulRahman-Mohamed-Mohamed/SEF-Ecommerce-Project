@@ -1,9 +1,10 @@
-
 import "dotenv/config";
 
 import express from "express";
 import connectDB from "./DB/mongoose.js";
 import authRoutes from "./routes/auth.routes.js";
+import cartRoutes from "./routes/cart.routes.js";
+import adminCartRoutes from "./routes/admin.cart.routes.js";
 import wishlistRoutes from "./routes/wishlist.routes.js";
 import adminWishlistRoutes from "./routes/admin.wishlist.routes.js";
 
@@ -23,6 +24,12 @@ app.get("/", (req, res) => {
 
 // Auth Routes
 app.use("/api/auth", authRoutes);
+
+// Customer Cart Routes
+app.use("/api/carts", cartRoutes);
+
+// Admin Cart Routes
+app.use("/api/admin", adminCartRoutes);
 
 //Customers Wishlist Routes
 app.use("/api/wishlists", wishlistRoutes);

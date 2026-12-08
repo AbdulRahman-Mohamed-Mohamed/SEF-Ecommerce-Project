@@ -1,4 +1,3 @@
-
 import Wishlist from "../models/Wishlist.model.js";
 import Product from "../models/Product.model.js";
 
