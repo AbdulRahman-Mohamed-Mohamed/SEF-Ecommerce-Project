@@ -1,4 +1,3 @@
-
 const validate = (schema, property = "body") => {
     return (req, res, next) => {
         const { error, value } = schema.validate(req[property], {
@@ -13,7 +12,13 @@ const validate = (schema, property = "body") => {
             });
         }
 
-        req[property] = value;
+        if (property === "query") {
+            req.validated = req.validated || {};
+            req.validated.query = value;
+        } else {
+            req[property] = value;
+        }
+
         next();
     };
 };

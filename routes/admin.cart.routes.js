@@ -10,7 +10,7 @@ import {
 const router = express.Router();
 
 // Get all carts 
-router.post(
+router.get(
     "/carts",
     protect,
     adminOnly,
