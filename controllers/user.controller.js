@@ -1,4 +1,3 @@
-
 import User from "../models/User.model.js";
 
 // Get current user profile
@@ -42,6 +41,11 @@ export async function updateProfile(req, res) {
             if (Object.prototype.hasOwnProperty.call(req.body, field)) {
                 updates[field] = req.body[field];
             }
+        }
+
+        if (updates.avatar === "") {
+            updates.avatar =
+                "http://cdn-icons-png.flaticon.com/512/149/149071.png";
         }
 
         if (Object.keys(updates).length === 0) {

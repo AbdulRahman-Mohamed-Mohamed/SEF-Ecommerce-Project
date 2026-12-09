@@ -1,4 +1,3 @@
-
 import jwt from "jsonwebtoken";
 import User from "../models/User.model.js";
 
@@ -28,7 +27,7 @@ async function login(req, res) {
         const token = jwt.sign(
             {
                 sub: user._id.toString(),
-                tokenVersion: user.tokenVersion,
+                tokenVersion: user.tokenVersion ?? 0,
             },
             process.env.JWT_SECRET,
             { expiresIn }
@@ -55,23 +54,23 @@ async function login(req, res) {
 // Logout
 export async function logout(req, res) {
     try {
-        const user = await User.findById(req.user._id);
+        const result = await User.updateOne(
+            { _id: req.user._id },
+            { $inc: { tokenVersion: 1 } }
+        );
 
-        if (!user) {
+        if (result.matchedCount === 0) {
             return res.status(404).json({
                 message: "User not found",
             });
         }
 
-        // Invalidate all existing tokens for this user
-        user.tokenVersion += 1;
-        await user.save();
-
         return res.status(200).json({
             message: "Logout successful",
         });
     } catch (error) {
-        console.error(error);
+        console.error("Logout Error:", error);
+        
         return res.status(500).json({
             message: "Internal Server Error",
         });
@@ -101,7 +100,7 @@ export async function changePassword(req, res) {
         }
 
         user.password = newPassword;
-        user.tokenVersion += 1;
+        user.tokenVersion = (user.tokenVersion ?? 0) + 1; // Increment tokenVersion to invalidate existing tokens
 
         await user.save();
 

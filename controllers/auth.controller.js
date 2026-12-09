@@ -1,4 +1,3 @@
-
 import { randomInt, randomBytes } from "node:crypto";
 import bcryptjs from "bcryptjs";
 
@@ -348,18 +347,21 @@ export const sendForgotPasswordOtp = async (req, res) => {
 
         const user = await User.findOne({ email });
 
+        const genericResponse = {
+            message:
+                "If the email is registered, a password reset OTP will be sent.",
+        };
+
         // Avoid revealing whether an email is registered
         if (!user) {
-            return res.status(200).json({
-                message: "If the email is registered, a password reset OTP will be sent.",
-            });
+            return res.status(200).json(genericResponse);
         }
 
         const now = new Date();
 
         const existingOtp = await OTP.findOne({
             email,
-            purpose: "forgot-password",
+            purpose: "password-reset",
         });
 
         // Check resend cooldown
@@ -368,9 +370,7 @@ export const sendForgotPasswordOtp = async (req, res) => {
                 now.getTime() - existingOtp.lastSentAt.getTime();
 
             if (elapsedTime < 60 * 1000) {
-                return res.status(429).json({
-                    message: "Please wait 60 seconds before requesting another OTP.",
-                });
+                return res.status(200).json(genericResponse);
             }
         }
 
@@ -385,7 +385,7 @@ export const sendForgotPasswordOtp = async (req, res) => {
                 {
                     _id: existingOtp._id,
                     email,
-                    purpose: "forgot-password",
+                    purpose: "password-reset",
                     lastSentAt: existingOtp.lastSentAt,
                 },
                 {
@@ -404,15 +404,13 @@ export const sendForgotPasswordOtp = async (req, res) => {
             );
 
             if (!otpRecord) {
-                return res.status(429).json({
-                    message: "Please wait before requesting another OTP.",
-                });
+                return res.status(200).json(genericResponse);
             }
         } else {
             try {
                 otpRecord = await OTP.create({
                     email,
-                    purpose: "forgot-password",
+                    purpose: "password-reset",
                     otp: hashedOtp,
                     expiresAt,
                     attempts: 0,
@@ -421,9 +419,7 @@ export const sendForgotPasswordOtp = async (req, res) => {
                 });
             } catch (error) {
                 if (error.code === 11000) {
-                    return res.status(429).json({
-                        message: "Please wait before requesting another OTP.",
-                    });
+                    return res.status(200).json(genericResponse);
                 }
 
                 throw error;
@@ -454,14 +450,10 @@ export const sendForgotPasswordOtp = async (req, res) => {
                 otp: hashedOtp,
             });
 
-            return res.status(500).json({
-                message: "Failed to send password reset email.",
-            });
+            return res.status(200).json(genericResponse);
         }
 
-        return res.status(200).json({
-            message: "Password reset OTP sent successfully.",
-        });
+        return res.status(200).json(genericResponse);
 
     } catch (error) {
         console.error("Send Forgot Password OTP Error:", error);
@@ -481,7 +473,7 @@ export const verifyForgotPasswordOtp = async (req, res) => {
 
         const otpRecord = await OTP.findOne({
             email,
-            purpose: "forgot-password",
+            purpose: "password-reset",
         });
 
         if (!otpRecord) {
@@ -517,7 +509,7 @@ export const verifyForgotPasswordOtp = async (req, res) => {
                 {
                     _id: otpRecord._id,
                     otp: otpRecord.otp,
-                    purpose: "forgot-password",
+                    purpose: "password-reset",
                     attempts: { $lt: 5 },
                     expiresAt: { $gt: new Date() },
                 },
@@ -559,7 +551,7 @@ export const verifyForgotPasswordOtp = async (req, res) => {
             {
                 _id: otpRecord._id,
                 otp: otpRecord.otp,
-                purpose: "forgot-password",
+                purpose: "password-reset",
                 attempts: { $lt: 5 },
                 expiresAt: { $gt: new Date() },
             },
@@ -605,7 +597,7 @@ export const resetPassword = async (req, res) => {
 
         const otpRecord = await OTP.findOne({
             email,
-            purpose: "forgot-password",
+            purpose: "password-reset",
         });
 
         if (!otpRecord || otpRecord.expiresAt <= new Date()) {
@@ -635,7 +627,7 @@ export const resetPassword = async (req, res) => {
                     {
                         _id: otpRecord._id,
                         email,
-                        purpose: "forgot-password",
+                        purpose: "password-reset",
                         otp: otpRecord.otp,
                         expiresAt: { $gt: new Date() },
                     },

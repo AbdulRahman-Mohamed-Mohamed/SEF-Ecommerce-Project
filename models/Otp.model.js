@@ -1,5 +1,3 @@
-
-
 import { model, Schema } from "mongoose";
 
 // Create OTP Schema
@@ -14,7 +12,7 @@ const otpSchema = new Schema(
         purpose: {
             type: String,
             required: true,
-            enum: ["registration", "forgot-password"],
+            enum: ["registration", "password-reset"],
         },
         otp: {
             type: String,

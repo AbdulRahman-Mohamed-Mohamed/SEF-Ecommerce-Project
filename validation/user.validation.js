@@ -1,4 +1,3 @@
-
 import Joi from "joi";
 
 // Address validation
@@ -24,7 +23,8 @@ export const updateProfileSchema = Joi.object({
     avatar: Joi.string()
         .trim()
         .uri()
-        .max(500),
+        .max(500)
+        .allow(""),
 
     addresses: Joi.array()
         .items(addressSchema)

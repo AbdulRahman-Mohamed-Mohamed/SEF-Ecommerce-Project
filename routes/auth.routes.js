@@ -1,4 +1,3 @@
-
 import express from "express";
 
 import {
@@ -77,9 +76,9 @@ router.post(
 // Change password
 router.patch(
     "/change-password",
-    protect,
     changePasswordLimiter,
     validate(changePasswordSchema),
+    protect,
     changePassword
 );
 

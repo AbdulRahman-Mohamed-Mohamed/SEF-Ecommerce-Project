@@ -1,15 +1,16 @@
-
 import "dotenv/config";
 
-import dns from "node:dns";
 import express from "express";
 import connectDB from "./DB/mongoose.js";
 
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
 
-// Use public DNS servers for MongoDB Atlas SRV lookup
-dns.setServers(["8.8.8.8", "1.1.1.1"]);
+import cartRoutes from "./routes/cart.routes.js";
+import adminCartRoutes from "./routes/admin.cart.routes.js";
+
+import wishlistRoutes from "./routes/wishlist.routes.js";
+import adminWishlistRoutes from "./routes/admin.wishlist.routes.js";
 
 const app = express();
 
@@ -30,6 +31,18 @@ app.use("/api/auth", authRoutes);
 
 // User Routes
 app.use("/api/users", userRoutes);
+// Customer Cart Routes
+
+app.use("/api/carts", cartRoutes);
+
+// Admin Cart Routes
+app.use("/api/admin", adminCartRoutes);
+
+//Customers Wishlist Routes
+app.use("/api/wishlists", wishlistRoutes);
+
+// Admin Wishlist Routes
+app.use("/api/admin", adminWishlistRoutes);
 
 // Start Server
 const startServer = async () => {

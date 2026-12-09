@@ -1,4 +1,3 @@
-
 import Joi from "joi";
 
 // Validation for sending registration OTP
