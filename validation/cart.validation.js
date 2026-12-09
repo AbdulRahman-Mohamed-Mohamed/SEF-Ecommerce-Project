@@ -1,4 +1,3 @@
-
 import Joi from "joi";
 
 // Validation for adding a product to cart

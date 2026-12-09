@@ -1,4 +1,3 @@
-
 import Cart from "../models/Cart.model.js";
 
 // Get all active carts (Admin)

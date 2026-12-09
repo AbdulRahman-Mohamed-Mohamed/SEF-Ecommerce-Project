@@ -63,7 +63,7 @@ const userSchema = new Schema(
         },
         avatar: {
             type: String,
-            default: "http://cdn-icons-png.flaticon.com/512/149/149071.png",
+            default: "https://cdn-icons-png.flaticon.com/512/149/149071.png",
         },
         role: {
             type: String,
@@ -80,6 +80,10 @@ const userSchema = new Schema(
         },
         resetPasswordExpire: {
             type: Date,
+        },
+        tokenVersion: {
+            type: Number,
+            default: 0,
         },
     },
     {
