@@ -11,6 +11,7 @@ import adminCartRoutes from "./routes/admin.cart.routes.js";
 
 import wishlistRoutes from "./routes/wishlist.routes.js";
 import adminWishlistRoutes from "./routes/admin.wishlist.routes.js";
+import adminOrderRoutes from "./routes/admin.order.routes.js";
 import productRoutes from "./routes/product.routes.js";
 
 const app = express();
@@ -44,6 +45,9 @@ app.use("/api/wishlists", wishlistRoutes);
 
 // Admin Wishlist Routes
 app.use("/api/admin", adminWishlistRoutes);
+
+// Admin Order Management Routes
+app.use("/api/admin/orders", adminOrderRoutes);
 
 // Product Catalog, Search & Reviews Routes
 app.use("/api/products", productRoutes);
