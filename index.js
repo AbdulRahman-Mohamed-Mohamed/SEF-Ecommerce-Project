@@ -5,6 +5,7 @@ import connectDB from "./DB/mongoose.js";
 
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
+import productRoutes from "./routes/product.routes.js";
 
 import cartRoutes from "./routes/cart.routes.js";
 import adminCartRoutes from "./routes/admin.cart.routes.js";
@@ -31,6 +32,10 @@ app.use("/api/auth", authRoutes);
 
 // User Routes
 app.use("/api/users", userRoutes);
+
+// Product Routes
+app.use("/api/products", productRoutes);
+
 // Customer Cart Routes
 
 app.use("/api/carts", cartRoutes);
