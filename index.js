@@ -13,6 +13,8 @@ import adminCartRoutes from "./routes/admin.cart.routes.js";
 import wishlistRoutes from "./routes/wishlist.routes.js";
 import adminWishlistRoutes from "./routes/admin.wishlist.routes.js";
 
+import adminDashboardRoutes from "./routes/admin.dashboard.routes.js";
+
 const app = express();
 
 const PORT = process.env.PORT || 5000;
@@ -48,6 +50,9 @@ app.use("/api/wishlists", wishlistRoutes);
 
 // Admin Wishlist Routes
 app.use("/api/admin", adminWishlistRoutes);
+
+// Admin Dashboard Routes
+app.use("/api/admin", adminDashboardRoutes);
 
 // Start Server
 const startServer = async () => {

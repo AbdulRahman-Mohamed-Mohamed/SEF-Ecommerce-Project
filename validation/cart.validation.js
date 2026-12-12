@@ -21,3 +21,10 @@ export const applyCouponSchema = Joi.object({
 export const removeCartItemSchema = Joi.object({
     productId: Joi.string().hex().length(24).required(),
 }).unknown(false);
+
+
+// Validation for admin carts pagination
+export const adminCartsPaginationSchema = Joi.object({
+    page: Joi.number().integer().min(1).default(1),
+    limit: Joi.number().integer().min(1).max(100).default(10),
+}).unknown(false);

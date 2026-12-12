@@ -10,6 +10,7 @@ export const getAllWishlists = async (req, res) => {
         const [wishlists, total] = await Promise.all([
             Wishlist.find()
                 .populate("user", "username email")
+                .populate("products", "name images price averageRating")      
                 .sort({ createdAt: -1, _id: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -85,16 +86,27 @@ export const getWishlistStats = async (req, res) => {
             {
                 $unwind: "$product",
             },
+          
             // 8. Select the response fields
             {
                 $project: {
                     _id: 0,
-                    product: 1,
+                    productId: "$product._id",
+                    name: "$product.name",
+                    image: {
+                        $ifNull: [
+                            { $arrayElemAt: ["$product.images.url", 0] },
+                            null,
+                        ],
+                    },
+                    price: "$product.price",
+                    averageRating: "$product.averageRating",
                     count: 1,
                 },
             },
         ]);
-        
+
+      
         return res.status(200).json({
             message: "Wishlist statistics retrieved successfully",
             stats, 
