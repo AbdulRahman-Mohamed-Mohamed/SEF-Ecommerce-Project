@@ -1,6 +1,5 @@
 import Joi from "joi";
 
-
 const jsonArraySchema = Joi.string().custom((value, helpers) => {
     let parsed;
 
@@ -22,63 +21,44 @@ const jsonArraySchema = Joi.string().custom((value, helpers) => {
 
 const stringArraySchema = Joi.alternatives().try(
     Joi.array().items(Joi.string()),
-    jsonArraySchema
+    jsonArraySchema,
 );
 
-
 export const createProductSchema = Joi.object({
-    name: Joi.string()
-        .max(200)
-        .required(),
+    name: Joi.string().trim().min(1).max(200).required(),
 
-    shortDescription: Joi.string()
-        .max(500)
-        .required(),
+    shortDescription: Joi.string().trim().min(1).max(500).required(),
 
-    description: Joi.string()
-        .required(),
+    description: Joi.string().trim().min(1).required(),
 
-    price: Joi.number()
-        .min(0)
-        .required(),
+    price: Joi.number().min(0).required(),
 
-    discountPrice: Joi.number()
-        .min(0)
-        .less(Joi.ref("price"))
-        .allow(null),
+    discountPrice: Joi.number().min(0).less(Joi.ref("price")).allow(0, null),
 
-    stock: Joi.number()
-        .integer()
-        .min(0)
-        .required(),
+    stock: Joi.number().integer().min(0).required(),
 
-    sku: Joi.string(),
+    sku: Joi.string().trim().min(1),
 
-    category: Joi.string()
-        .lowercase()
-        .required(),
+    category: Joi.string().trim().min(1).lowercase().required(),
 
-    subcategory: Joi.string(),
+    subcategory: Joi.string().trim().min(1),
 
-    brand: Joi.string(),
+    brand: Joi.string().trim().min(1),
     tags: stringArraySchema,
 
     featured: Joi.boolean(),
 
     isActive: Joi.boolean(),
-});
+}).unknown(false);
 
 export const updateProductSchema = Joi.object({
-    name: Joi.string()
-        .max(200),
+    name: Joi.string().trim().min(1).max(200),
 
-    shortDescription: Joi.string()
-        .max(500),
+    shortDescription: Joi.string().trim().min(1).max(500),
 
-    description: Joi.string(),
+    description: Joi.string().trim().min(1),
 
-    price: Joi.number()
-        .min(0),
+    price: Joi.number().min(0),
 
     discountPrice: Joi.number()
         .min(0)
@@ -86,20 +66,17 @@ export const updateProductSchema = Joi.object({
             is: Joi.exist(),
             then: Joi.number().less(Joi.ref("price")),
         })
-        .allow(null),
+        .allow(0, null),
 
-    stock: Joi.number()
-        .integer()
-        .min(0),
+    stock: Joi.number().integer().min(0),
 
-    sku: Joi.string(),
+    sku: Joi.string().trim().min(1),
 
-    category: Joi.string()
-        .lowercase(),
+    category: Joi.string().trim().min(1).lowercase(),
 
-    subcategory: Joi.string(),
+    subcategory: Joi.string().trim().min(1),
 
-    brand: Joi.string(),
+    brand: Joi.string().trim().min(1),
 
     tags: stringArraySchema,
 
@@ -107,4 +84,4 @@ export const updateProductSchema = Joi.object({
 
     isActive: Joi.boolean(),
     imagesToDelete: stringArraySchema,
-})
+}).unknown(false);
