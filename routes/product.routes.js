@@ -1,49 +1,46 @@
 import express from "express";
 
 import {
-    createProduct,
+    getAllProducts,
+    searchProducts,
     getProductById,
-    updateProduct,
-    deleteProduct,
+    addProductReview,
+    deleteProductReview,
+    getProductReviews,
 } from "../controllers/product.controller.js";
 
-import uploadImages from "../middlewares/upload.middleware.js";
-
-import { protect, adminOnly } from "../middlewares/auth.middleware.js";
-
+import { protect } from "../middlewares/auth.middleware.js";
 import validate from "../middlewares/validate.middleware.js";
 
 import {
-    createProductSchema,
-    updateProductSchema,
+    productQuerySchema,
+    productSearchSchema,
+    addProductReviewSchema,
 } from "../validation/product.validation.js";
 
 const router = express.Router();
 
-// Create product - Admin only
-router.post(
-    "/",
-    protect,
-    adminOnly,
-    uploadImages,
-    validate(createProductSchema),
-    createProduct,
-);
+// Get all active products
+router.get("/", validate(productQuerySchema, "query"), getAllProducts);
+
+// Search products
+router.get("/search", validate(productSearchSchema, "query"), searchProducts);
 
 // Get product by ID - Public
 router.get("/:id", getProductById);
 
-// Update product - Admin only
-router.put(
-    "/update/:id",
+// Add a product review
+router.post(
+    "/:id/reviews",
     protect,
-    adminOnly,
-    uploadImages,
-    validate(updateProductSchema),
-    updateProduct,
+    validate(addProductReviewSchema),
+    addProductReview,
 );
 
-// Delete product - Admin only
-router.delete("/:id", protect, adminOnly, deleteProduct);
+// Delete a product review
+router.delete("/:id/reviews/:rid", protect, deleteProductReview);
+
+// Get all product reviews
+router.get("/:id/reviews", getProductReviews);
 
 export default router;

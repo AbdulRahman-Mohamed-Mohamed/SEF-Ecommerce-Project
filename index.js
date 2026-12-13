@@ -5,13 +5,15 @@ import connectDB from "./DB/mongoose.js";
 
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
-import productRoutes from "./routes/product.routes.js";
 
 import cartRoutes from "./routes/cart.routes.js";
 import adminCartRoutes from "./routes/admin.cart.routes.js";
 
 import wishlistRoutes from "./routes/wishlist.routes.js";
 import adminWishlistRoutes from "./routes/admin.wishlist.routes.js";
+
+import productRoutes from "./routes/product.routes.js";
+import adminProductRoutes from "./routes/admin.product.routes.js";
 
 const app = express();
 
@@ -35,6 +37,9 @@ app.use("/api/users", userRoutes);
 
 // Product Routes
 app.use("/api/products", productRoutes);
+
+// Admin Product Routes
+app.use("/api/admin", adminProductRoutes);
 
 // Customer Cart Routes
 
