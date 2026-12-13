@@ -11,7 +11,9 @@ import adminCartRoutes from "./routes/admin.cart.routes.js";
 
 import wishlistRoutes from "./routes/wishlist.routes.js";
 import adminWishlistRoutes from "./routes/admin.wishlist.routes.js";
+
 import productRoutes from "./routes/product.routes.js";
+import adminProductRoutes from "./routes/admin.product.routes.js";
 
 const app = express();
 
@@ -32,6 +34,13 @@ app.use("/api/auth", authRoutes);
 
 // User Routes
 app.use("/api/users", userRoutes);
+
+// Product Routes
+app.use("/api/products", productRoutes);
+
+// Admin Product Routes
+app.use("/api/admin", adminProductRoutes);
+
 // Customer Cart Routes
 
 app.use("/api/carts", cartRoutes);
@@ -44,9 +53,6 @@ app.use("/api/wishlists", wishlistRoutes);
 
 // Admin Wishlist Routes
 app.use("/api/admin", adminWishlistRoutes);
-
-// Product Catalog, Search & Reviews Routes
-app.use("/api/products", productRoutes);
 
 // Start Server
 const startServer = async () => {

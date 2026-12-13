@@ -66,7 +66,7 @@ const productSchema = new Schema(
             type: Number,
             min: 0,
             validate(val) {
-                return val == null || (val >= 0 && val < this.price); // Allow zero discount price; otherwise, it must be less than the original price.
+                return val == null || val === 0 || val < this.price; // Allow zero discount price; otherwise, it must be less than the original price.
             },
         },
         stock: {
@@ -75,7 +75,7 @@ const productSchema = new Schema(
             min: 0,
             validate: {
                 validator: function (val) {
-                return Number.isInteger(val);
+                    return Number.isInteger(val);
                 },
                 message: "{VALUE} is not an integer value",
             },
@@ -90,7 +90,7 @@ const productSchema = new Schema(
             required: true,
             validate: {
                 validator: function (val) {
-                return val.length > 0;
+                    return val.length > 0;
                 },
                 message: "At least one image is required",
             },
@@ -134,6 +134,7 @@ const productSchema = new Schema(
     },
     {
         timestamps: true,
+        optimisticConcurrency: true, // Enable optimistic concurrency control
     },
 );
 
@@ -162,11 +163,11 @@ productSchema.pre("validate", async function () {
     let counter = 1;
     while (await slugExists(this.slug, this._id)) {
         this.slug = slugify(`${baseSlug}-${counter}`, {
-        replacement: "-", // replace spaces with replacement character, defaults to `-`
-        remove: undefined, // remove characters that match regex, defaults to `undefined`
-        lower: true, // convert to lower case
-        strict: true, // strip special characters except replacement, defaults to `false`
-        trim: true, // trim leading and trailing replacement chars, defaults to `true`
+            replacement: "-", // replace spaces with replacement character, defaults to `-`
+            remove: undefined, // remove characters that match regex, defaults to `undefined`
+            lower: true, // convert to lower case
+            strict: true, // strip special characters except replacement, defaults to `false`
+            trim: true, // trim leading and trailing replacement chars, defaults to `true`
         });
         counter++;
     }

@@ -1,40 +1,17 @@
-
 import Product from "../models/Product.model.js";
+import mongoose from "mongoose";
 
 // Allowed fields for sorting
-const allowedSortFields = [
-    "name",
-    "price",
-    "averageRating",
-    "createdAt",
-    "numReviews",
-];
+const sortOptions = {
+    newest: { createdAt: -1 },
+    oldest: { createdAt: 1 },
+    price_asc: { price: 1 },
+    price_desc: { price: -1 },
+    rating_desc: { averageRating: -1 },
+};
 
-// Build safe sort object
 const buildSortObject = (sort) => {
-    const sortObject = {};
-
-    if (!sort) {
-        return { createdAt: -1 };
-    }
-
-    const sortFields = sort.split(",");
-
-    for (const field of sortFields) {
-        const trimmedField = field.trim();
-        const descending = trimmedField.startsWith("-");
-        const fieldName = descending
-            ? trimmedField.slice(1)
-            : trimmedField;
-
-        if (allowedSortFields.includes(fieldName)) {
-            sortObject[fieldName] = descending ? -1 : 1;
-        }
-    }
-
-    return Object.keys(sortObject).length
-        ? sortObject
-        : { createdAt: -1 };
+    return sortOptions[sort] || sortOptions.newest;
 };
 
 // Build price filter
@@ -49,9 +26,7 @@ const buildPriceFilter = (query) => {
         priceFilter.$lte = query.maxPrice;
     }
 
-    return Object.keys(priceFilter).length
-        ? { price: priceFilter }
-        : {};
+    return Object.keys(priceFilter).length ? { price: priceFilter } : {};
 };
 
 // Get all active products
@@ -80,7 +55,9 @@ export async function getAllProducts(req, res) {
             Product.find(filter)
                 .sort(buildSortObject(query.sort))
                 .skip(skip)
-                .limit(limit),
+                .limit(limit)
+                .select("-reviews")
+                .lean(),
 
             Product.countDocuments(filter),
         ]);
@@ -135,12 +112,13 @@ export async function searchProducts(req, res) {
         }
 
         if (query.tags) {
-            const tags = query.tags
-                .split(",")
+            const tags = (
+                Array.isArray(query.tags) ? query.tags : query.tags.split(",")
+            )
                 .map((tag) => tag.trim())
                 .filter(Boolean);
 
-            if (tags.length) {
+            if (tags.length > 0) {
                 filter.tags = { $in: tags };
             }
         }
@@ -149,7 +127,8 @@ export async function searchProducts(req, res) {
             Product.find(filter)
                 .sort(buildSortObject(query.sort))
                 .skip(skip)
-                .limit(limit),
+                .limit(limit)
+                .select("-reviews"),
 
             Product.countDocuments(filter),
         ]);
@@ -172,6 +151,36 @@ export async function searchProducts(req, res) {
         });
     }
 }
+
+export const getProductById = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                message: "Invalid product ID",
+            });
+        }
+
+        const product = await Product.findById(id);
+
+        if (!product) {
+            return res.status(404).json({
+                message: "Product not found",
+            });
+        }
+
+        return res.status(200).json({
+            message: "Product retrieved successfully",
+            product,
+        });
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to retrieve product",
+            error: error.message,
+        });
+    }
+};
 
 // Add a review to a product
 export async function addProductReview(req, res) {
@@ -218,6 +227,13 @@ export async function addProductReview(req, res) {
         });
     } catch (error) {
         console.error(error);
+
+        if (error.name === "VersionError") {
+            return res.status(409).json({
+                message:
+                    "You have already reviewed this product or it was updated concurrently. Please retry.",
+            });
+        }
 
         if (error.name === "CastError") {
             return res.status(400).json({
@@ -277,6 +293,13 @@ export async function deleteProductReview(req, res) {
     } catch (error) {
         console.error(error);
 
+        if (error.name === "VersionError") {
+            return res.status(409).json({
+                message:
+                    "Product reviews were updated concurrently. Please retry.",
+            });
+        }
+
         if (error.name === "CastError") {
             return res.status(400).json({
                 message: "Invalid product or review ID",
@@ -294,8 +317,9 @@ export async function getProductReviews(req, res) {
     try {
         const { id } = req.params;
 
-        const product = await Product.findById(id)
-            .select("reviews averageRating numReviews");
+        const product = await Product.findById(id).select(
+            "reviews averageRating numReviews",
+        );
 
         if (!product) {
             return res.status(404).json({

@@ -1,9 +1,9 @@
-
-import { Router } from "express";
+import express from "express";
 
 import {
     getAllProducts,
     searchProducts,
+    getProductById,
     addProductReview,
     deleteProductReview,
     getProductReviews,
@@ -18,21 +18,16 @@ import {
     addProductReviewSchema,
 } from "../validation/product.validation.js";
 
-const router = Router();
+const router = express.Router();
 
 // Get all active products
-router.get(
-    "/",
-    validate(productQuerySchema, "query"),
-    getAllProducts,
-);
+router.get("/", validate(productQuerySchema, "query"), getAllProducts);
 
 // Search products
-router.get(
-    "/search",
-    validate(productSearchSchema, "query"),
-    searchProducts,
-);
+router.get("/search", validate(productSearchSchema, "query"), searchProducts);
+
+// Get product by ID - Public
+router.get("/:id", getProductById);
 
 // Add a product review
 router.post(
@@ -43,16 +38,9 @@ router.post(
 );
 
 // Delete a product review
-router.delete(
-    "/:id/reviews/:rid",
-    protect,
-    deleteProductReview,
-);
+router.delete("/:id/reviews/:rid", protect, deleteProductReview);
 
 // Get all product reviews
-router.get(
-    "/:id/reviews",
-    getProductReviews,
-);
+router.get("/:id/reviews", getProductReviews);
 
 export default router;
