@@ -15,6 +15,8 @@ import adminWishlistRoutes from "./routes/admin.wishlist.routes.js";
 import productRoutes from "./routes/product.routes.js";
 import adminProductRoutes from "./routes/admin.product.routes.js";
 
+import orderRoutes from "./routes/order.routes.js";
+
 const app = express();
 
 const PORT = process.env.PORT || 5000;
@@ -39,10 +41,9 @@ app.use("/api/users", userRoutes);
 app.use("/api/products", productRoutes);
 
 // Admin Product Routes
-app.use("/api/admin", adminProductRoutes);
+app.use("/api/admin/products", adminProductRoutes);
 
 // Customer Cart Routes
-
 app.use("/api/carts", cartRoutes);
 
 // Admin Cart Routes
@@ -53,6 +54,9 @@ app.use("/api/wishlists", wishlistRoutes);
 
 // Admin Wishlist Routes
 app.use("/api/admin", adminWishlistRoutes);
+
+// order Routes
+app.use("/api/orders", orderRoutes);
 
 // Start Server
 const startServer = async () => {

@@ -39,3 +39,5 @@ router.put(
 
 // Delete product - Admin only
 router.delete("/:id", protect, adminOnly, deleteProduct);
+
+export default router;

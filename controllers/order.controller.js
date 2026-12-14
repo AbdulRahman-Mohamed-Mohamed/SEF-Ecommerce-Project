@@ -1,0 +1,202 @@
+import Product from "../models/Product.model.js";
+import Order from "../models/Order.model.js";
+import Cart from "../models/Cart.model.js";
+import mongoose from "mongoose";
+
+async function withOrderTransaction(callback) {
+    const session = await mongoose.startSession();
+
+    try {
+        let result;
+
+        await session.withTransaction(async () => {
+            result = await callback(session);
+        });
+
+        return result;
+    } finally {
+        await session.endSession();
+    }
+}
+
+// create order function
+
+export const createOrder = async (req, res) => {
+    try {
+        const { shippingAddress, customerNote } = req.body;
+        const userId = req.user._id;
+
+        const order = await withOrderTransaction(async (session) => {
+            const cart = await Cart.findOne({ user: userId }).session(session);
+
+            if (!cart) {
+                const error = new Error("Cart Not Found");
+                error.statusCode = 404;
+                throw error;
+            }
+
+            if (cart.items.length === 0) {
+                const error = new Error("Cart Is Empty");
+                error.statusCode = 400;
+                throw error;
+            }
+
+            const orderItems = [];
+
+            const productIds = cart.items.map((item) => item.product);
+
+            const products = await Product.find({
+                _id: { $in: productIds },
+            }).session(session);
+
+            const productsMap = new Map(
+                products.map((product) => [product._id.toString(), product]),
+            );
+
+            for (const item of cart.items) {
+                const product = productsMap.get(item.product.toString());
+
+                if (!product) {
+                    const error = new Error("Product Is Not Found");
+                    error.statusCode = 404;
+                    throw error;
+                }
+
+                if (!product.isActive) {
+                    const error = new Error("Product Is Not Available");
+                    error.statusCode = 404;
+                    throw error;
+                }
+
+                orderItems.push({
+                    product: product._id,
+                    name: item.name,
+                    price: item.price,
+                    quantity: item.quantity,
+                    image: item.image,
+                });
+            }
+
+            const subTotal = cart.subtotal;
+            const discount = cart.discountAmount;
+            const shippingFee = subTotal >= 1000 ? 0 : 50;
+            const tax = Math.round(subTotal * 0.14 * 100) / 100;
+            const totalPrice = subTotal + shippingFee + tax - discount;
+
+            const order = new Order({
+                user: userId,
+                items: orderItems,
+                shippingAddress,
+                paymentMethod: "cash",
+                subtotal: subTotal,
+                shippingFee,
+                tax,
+                discount,
+                totalPrice,
+                customerNote,
+            });
+
+            await order.save({ session });
+
+            cart.items = [];
+            cart.coupon = null;
+
+            await cart.save({ session });
+
+            return order;
+        });
+
+        return res.status(201).json({
+            message: "Order created successfully",
+            order,
+        });
+    } catch (error) {
+        console.error("Create order error:", error);
+
+        return res.status(error.statusCode || 500).json({
+            message: error.statusCode ? error.message : "Internal Server Error",
+        });
+    }
+};
+
+// cancel order function
+export const cancelOrder = async (req, res) => {
+    try {
+        const orderId = req.params.id;
+        const userId = req.user._id;
+
+        const order = await withOrderTransaction(async (session) => {
+            const order = await Order.findOneAndUpdate(
+                {
+                    _id: orderId,
+                    user: userId,
+                    status: { $in: ["pending", "confirmed"] },
+                },
+                {
+                    $set: {
+                        status: "cancelled",
+                        cancelledAt: new Date(),
+                    },
+                },
+                {
+                    new: true,
+                    session,
+                },
+            );
+
+            if (!order) {
+                const existingOrder = await Order.findOne({
+                    _id: orderId,
+                    user: userId,
+                })
+                    .select("status")
+                    .session(session);
+
+                if (!existingOrder) {
+                    const error = new Error("Order Not Found");
+                    error.statusCode = 404;
+                    throw error;
+                }
+
+                const error = new Error("Order Cannot Be Cancelled");
+                error.statusCode = 400;
+                throw error;
+            }
+
+            for (const item of order.items) {
+                const updatedProduct = await Product.findOneAndUpdate(
+                    {
+                        _id: item.product,
+                    },
+                    {
+                        $inc: {
+                            stock: item.quantity,
+                        },
+                    },
+                    {
+                        session,
+                    },
+                );
+
+                if (!updatedProduct) {
+                    const error = new Error("Product Not Found");
+                    error.statusCode = 404;
+                    throw error;
+                }
+            }
+
+            return order;
+        });
+
+        return res.status(200).json({
+            message: "Order cancelled successfully",
+            order,
+        });
+    } catch (error) {
+        console.error("Cancel order error:", error);
+
+        return res.status(error.statusCode || 500).json({
+            message: error.statusCode ? error.message : "Internal Server Error",
+        });
+    }
+};
