@@ -18,6 +18,8 @@ import adminProductRoutes from "./routes/admin.product.routes.js";
 import orderRoutes from "./routes/order.routes.js";
 import adminOrderRoutes from "./routes/admin.order.routes.js";
 
+import adminDashboardRoutes from "./routes/admin.dashboard.routes.js";
+
 const app = express();
 
 const PORT = process.env.PORT || 5000;
@@ -61,6 +63,9 @@ app.use("/api/orders", orderRoutes);
 
 // Admin Order Routes
 app.use("/api/admin/orders", adminOrderRoutes);
+
+// Admin Dashboard Routes
+app.use("/api/admin", adminDashboardRoutes);
 
 // Start Server
 const startServer = async () => {
