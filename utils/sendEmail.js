@@ -1,5 +1,18 @@
-
 import nodemailer from "nodemailer";
+
+// Escape HTML special characters
+const escapeHtml = (value = "") =>
+    String(value).replace(
+        /[&<>"']/g,
+        (char) =>
+            ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+            })[char],
+    );
 
 // Create transporter once and reuse it
 const transporter = nodemailer.createTransport({
@@ -23,12 +36,7 @@ const sendEmail = ({ to, subject, html }) => {
 };
 
 // Send order status update email
-export const sendOrderStatusEmail = ({
-    to,
-    customerName,
-    orderId,
-    status,
-}) => {
+export const sendOrderStatusEmail = ({ to, customerName, orderId, status }) => {
     const statusLabels = {
         pending: "Pending",
         confirmed: "Confirmed",
@@ -40,6 +48,7 @@ export const sendOrderStatusEmail = ({
     };
 
     const readableStatus = statusLabels[status] || status;
+    const safeCustomerName = escapeHtml(customerName || "Customer");
 
     return sendEmail({
         to,
@@ -48,7 +57,7 @@ export const sendOrderStatusEmail = ({
             <div style="font-family: Arial, sans-serif; line-height: 1.6;">
                 <h2>Order Status Update</h2>
 
-                <p>Hello ${customerName || "Customer"},</p>
+                <p>Hello ${safeCustomerName},</p>
 
                 <p>
                     Your order status has been updated successfully.

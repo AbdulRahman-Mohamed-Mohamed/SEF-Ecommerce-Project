@@ -1,4 +1,3 @@
-
 import Joi from "joi";
 
 // Order status values from Order model
@@ -12,23 +11,11 @@ const orderStatuses = [
     "returned",
 ];
 
-// Payment status values from Order model
-const paymentStatuses = [
-    "pending",
-    "paid",
-    "failed",
-    "refunded",
-];
-
 // Validate date range
 const validateDateRange = (value, helpers) => {
     const { startDate, endDate } = value;
 
-    if (
-        startDate &&
-        endDate &&
-        new Date(startDate) > new Date(endDate)
-    ) {
+    if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
         return helpers.error("any.invalid");
     }
 
@@ -37,24 +24,19 @@ const validateDateRange = (value, helpers) => {
 
 // Admin orders query validation
 export const adminOrdersQuerySchema = Joi.object({
+    page: Joi.number().integer().min(1).default(1),
+
+    limit: Joi.number().integer().min(1).max(100).default(10),
+
     status: Joi.string().valid(...orderStatuses),
 
-    paymentStatus: Joi.string().valid(...paymentStatuses),
+    paymentMethod: Joi.string().valid("cash"),
 
     startDate: Joi.date().iso(),
 
     endDate: Joi.date().iso(),
 
-    sort: Joi.string().valid(
-        "createdAt",
-        "-createdAt",
-        "totalPrice",
-        "-totalPrice"
-    ),
-
-    page: Joi.number().integer().min(1),
-
-    limit: Joi.number().integer().min(1).max(100),
+    sort: Joi.string().valid("newest", "oldest").default("newest"),
 })
     .custom(validateDateRange)
     .unknown(false);

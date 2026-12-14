@@ -1,39 +1,15 @@
-
 import mongoose from "mongoose";
 
 import Order from "../models/Order.model.js";
 import { sendOrderStatusEmail } from "../utils/sendEmail.js";
-
-// Build safe sort object
-const buildSortObject = (sort) => {
-    const allowedSortFields = [
-        "createdAt",
-        "totalPrice",
-    ];
-
-    if (!sort) {
-        return { createdAt: -1 };
-    }
-
-    const descending = sort.startsWith("-");
-    const field = descending ? sort.slice(1) : sort;
-
-    if (!allowedSortFields.includes(field)) {
-        return { createdAt: -1 };
-    }
-
-    return {
-        [field]: descending ? -1 : 1,
-    };
-};
 
 // Get all orders (Admin)
 export async function getAllOrders(req, res) {
     try {
         const query = req.validated?.query || {};
 
-        const page = query.page || 1;
-        const limit = query.limit || 10;
+        const page = query.page;
+        const limit = query.limit;
         const skip = (page - 1) * limit;
 
         const filter = {};
@@ -42,8 +18,8 @@ export async function getAllOrders(req, res) {
             filter.status = query.status;
         }
 
-        if (query.paymentStatus) {
-            filter.paymentStatus = query.paymentStatus;
+        if (query.paymentMethod) {
+            filter.paymentMethod = query.paymentMethod;
         }
 
         if (query.startDate || query.endDate) {
@@ -54,17 +30,16 @@ export async function getAllOrders(req, res) {
             }
 
             if (query.endDate) {
-                const endDate = new Date(query.endDate);
-                endDate.setHours(23, 59, 59, 999);
-
-                filter.createdAt.$lte = endDate;
+                filter.createdAt.$lte = query.endDate;
             }
         }
+
+        const sortOrder = query.sort === "oldest" ? 1 : -1;
 
         const [orders, totalOrders] = await Promise.all([
             Order.find(filter)
                 .populate("user", "username email")
-                .sort(buildSortObject(query.sort))
+                .sort({ createdAt: sortOrder })
                 .skip(skip)
                 .limit(limit),
 
@@ -82,7 +57,7 @@ export async function getAllOrders(req, res) {
             },
         });
     } catch (error) {
-        console.error(error);
+        console.error("Get all orders error:", error);
 
         return res.status(500).json({
             message: "Internal Server Error",
@@ -95,14 +70,10 @@ export async function getOrderById(req, res) {
     try {
         const { id } = req.params;
 
-        if (!mongoose.isValidObjectId(id)) {
-            return res.status(400).json({
-                message: "Invalid order ID",
-            });
-        }
-
-        const order = await Order.findById(id)
-            .populate("user", "username email");
+        const order = await Order.findById(id).populate(
+            "user",
+            "username email",
+        );
 
         if (!order) {
             return res.status(404).json({
@@ -135,8 +106,10 @@ export async function updateOrderStatus(req, res) {
             });
         }
 
-        const order = await Order.findById(id)
-            .populate("user", "username email");
+        const order = await Order.findById(id).populate(
+            "user",
+            "username email",
+        );
 
         if (!order) {
             return res.status(404).json({
@@ -165,8 +138,8 @@ export async function updateOrderStatus(req, res) {
 
         let emailSent = false;
 
-        try {
-            if (order.user?.email) {
+        if (order.user?.email) {
+            try {
                 await sendOrderStatusEmail({
                     to: order.user.email,
                     customerName: order.user.username,
@@ -175,13 +148,15 @@ export async function updateOrderStatus(req, res) {
                 });
 
                 emailSent = true;
+            } catch (emailError) {
+                console.error("Order status email failed:", emailError);
             }
-        } catch (emailError) {
-            console.error("Order status email failed:", emailError);
         }
 
         return res.status(200).json({
-            message: "Order status updated successfully",
+            message: emailSent
+                ? "Order status updated successfully. Email sent successfully."
+                : "Order status updated successfully, but the email could not be sent.",
             emailSent,
             order,
         });

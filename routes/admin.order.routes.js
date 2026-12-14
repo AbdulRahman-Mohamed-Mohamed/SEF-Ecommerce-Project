@@ -17,6 +17,7 @@ import validate from "../middlewares/validate.middleware.js";
 import {
     adminOrdersQuerySchema,
     updateOrderStatusSchema,
+    orderIdSchema,
 } from "../validation/order.validation.js";
 
 const router = express.Router();
@@ -26,7 +27,7 @@ router.get(
     "/",
     protect,
     adminOnly,
-    validate(adminOrdersQuerySchema),
+    validate(adminOrdersQuerySchema, "query"),
     getAllOrders,
 );
 
@@ -35,6 +36,7 @@ router.get(
     "/:id",
     protect,
     adminOnly,
+    validate(orderIdSchema, "params"),
     getOrderById,
 );
 
@@ -43,6 +45,7 @@ router.patch(
     "/:id/status",
     protect,
     adminOnly,
+    validate(orderIdSchema, "params"),
     validate(updateOrderStatusSchema),
     updateOrderStatus,
 );
