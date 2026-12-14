@@ -96,7 +96,7 @@ const orderSchema = new Schema(
         },
         paymentMethod: {
             type: String,
-            enum: ["cash", "stripe", "paypal", "paymob"],
+            enum: ["cash" /*"stripe"*/ /*"paypal"*/ /*"paymob"*/],
             default: "cash",
         },
         paymentStatus: {
