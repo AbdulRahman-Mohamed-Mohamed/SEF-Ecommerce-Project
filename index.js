@@ -16,6 +16,7 @@ import productRoutes from "./routes/product.routes.js";
 import adminProductRoutes from "./routes/admin.product.routes.js";
 
 import orderRoutes from "./routes/order.routes.js";
+import adminOrderRoutes from "./routes/admin.order.routes.js";
 
 const app = express();
 
@@ -57,6 +58,9 @@ app.use("/api/admin", adminWishlistRoutes);
 
 // order Routes
 app.use("/api/orders", orderRoutes);
+
+// Admin Order Routes
+app.use("/api/admin/orders", adminOrderRoutes);
 
 // Start Server
 const startServer = async () => {
