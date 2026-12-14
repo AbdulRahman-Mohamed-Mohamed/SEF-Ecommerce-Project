@@ -42,7 +42,7 @@ async function findOrCreateCart(userId) {
                 new: true,
                 upsert: true,
                 setDefaultsOnInsert: true,
-            }
+            },
         );
     } catch (error) {
         // Another request may have created the cart simultaneously
@@ -125,10 +125,7 @@ export async function addToCart(req, res) {
             }).session(session);
 
             if (!product) {
-                throw createHttpError(
-                    404,
-                    "Product not found or inactive"
-                );
+                throw createHttpError(404, "Product not found or inactive");
             }
 
             // 3. Deduct stock only if enough stock is available
@@ -141,14 +138,11 @@ export async function addToCart(req, res) {
                 {
                     $inc: { stock: -quantity },
                 },
-                { session }
+                { session },
             );
 
             if (stockUpdate.matchedCount === 0) {
-                throw createHttpError(
-                    400,
-                    "Insufficient product stock"
-                );
+                throw createHttpError(400, "Insufficient product stock");
             }
 
             // 4. Prepare the cart item
@@ -156,15 +150,16 @@ export async function addToCart(req, res) {
                 product: product._id,
                 name: product.name,
                 image: product.images[0].url,
-                price: product.discountPrice > 0
-                    ? product.discountPrice
-                    : product.price,
+                price:
+                    product.discountPrice > 0
+                        ? product.discountPrice
+                        : product.price,
                 quantity,
             };
 
             // 5. Check if the product already exists in the cart
-            const existingItem = cart.items.find(
-                (item) => item.product.equals(product._id)
+            const existingItem = cart.items.find((item) =>
+                item.product.equals(product._id),
             );
 
             if (existingItem) {
@@ -187,9 +182,7 @@ export async function addToCart(req, res) {
         console.error("Add to cart error:", error);
 
         return res.status(error.statusCode || 500).json({
-            message: error.statusCode
-                ? error.message
-                : "Internal Server Error",
+            message: error.statusCode ? error.message : "Internal Server Error",
         });
     }
 }
@@ -210,14 +203,11 @@ export async function updateCartItem(req, res) {
 
             // 2. Find the product inside the cart
             const cartItem = cart.items.find(
-                (item) => item.product.toString() === productId.toLowerCase()
+                (item) => item.product.toString() === productId.toLowerCase(),
             );
 
             if (!cartItem) {
-                throw createHttpError(
-                    404,
-                    "Product not found in cart"
-                );
+                throw createHttpError(404, "Product not found in cart");
             }
 
             // 3. Find the product in the database
@@ -233,10 +223,7 @@ export async function updateCartItem(req, res) {
             // 5. Adjust stock only if the quantity changed
             if (stockDifference !== 0) {
                 if (stockDifference > 0 && !product.isActive) {
-                    throw createHttpError(
-                        404,
-                        "Product is inactive"
-                    );
+                    throw createHttpError(404, "Product is inactive");
                 }
 
                 const stockUpdate = await Product.updateOne(
@@ -244,15 +231,15 @@ export async function updateCartItem(req, res) {
                         _id: productId,
                         ...(stockDifference > 0
                             ? {
-                                isActive: true,
-                                stock: { $gte: stockDifference },
-                            }
+                                  isActive: true,
+                                  stock: { $gte: stockDifference },
+                              }
                             : {}),
                     },
                     {
                         $inc: { stock: -stockDifference },
                     },
-                    { session }
+                    { session },
                 );
 
                 if (stockUpdate.matchedCount === 0) {
@@ -260,7 +247,7 @@ export async function updateCartItem(req, res) {
                         stockDifference > 0 ? 400 : 404,
                         stockDifference > 0
                             ? "Insufficient product stock"
-                            : "Product not found"
+                            : "Product not found",
                     );
                 }
             }
@@ -282,9 +269,7 @@ export async function updateCartItem(req, res) {
         console.error("Update cart item error:", error);
 
         return res.status(error.statusCode || 500).json({
-            message: error.statusCode
-                ? error.message
-                : "Internal Server Error",
+            message: error.statusCode ? error.message : "Internal Server Error",
         });
     }
 }
@@ -305,14 +290,11 @@ export async function removeFromCart(req, res) {
 
             // 2. Find the product inside the cart
             const itemIndex = cart.items.findIndex(
-                (item) => item.product.toString() === productId.toLowerCase()
+                (item) => item.product.toString() === productId.toLowerCase(),
             );
 
             if (itemIndex === -1) {
-                throw createHttpError(
-                    404,
-                    "Product not found in cart"
-                );
+                throw createHttpError(404, "Product not found in cart");
             }
 
             // 3. Get the reserved quantity
@@ -322,7 +304,7 @@ export async function removeFromCart(req, res) {
             const stockUpdate = await Product.updateOne(
                 { _id: productId },
                 { $inc: { stock: removedQuantity } },
-                { session }
+                { session },
             );
 
             if (stockUpdate.matchedCount === 0) {
@@ -331,6 +313,9 @@ export async function removeFromCart(req, res) {
 
             // 5. Remove the item from the cart
             cart.items.splice(itemIndex, 1);
+            if (cart.items.length === 0) {
+                cart.coupon = null;
+            }
 
             // 6. Save the cart inside the same transaction
             await cart.save({ session });
@@ -346,9 +331,7 @@ export async function removeFromCart(req, res) {
         console.error("Remove cart item error:", error);
 
         return res.status(error.statusCode || 500).json({
-            message: error.statusCode
-                ? error.message
-                : "Internal Server Error",
+            message: error.statusCode ? error.message : "Internal Server Error",
         });
     }
 }
@@ -381,6 +364,8 @@ export async function applyCoupon(req, res) {
 
         // 4. Check if cart has items
         if (cart.items.length === 0) {
+            cart.coupon = null;
+
             return res.status(400).json({
                 message: "Cannot apply coupon to an empty cart",
             });
@@ -462,13 +447,13 @@ export async function clearCart(req, res) {
                 const stockUpdate = await Product.updateOne(
                     { _id: item.product },
                     { $inc: { stock: item.quantity } },
-                    { session }
+                    { session },
                 );
 
                 if (stockUpdate.matchedCount === 0) {
                     throw createHttpError(
                         404,
-                        `Product not found: ${item.product}`
+                        `Product not found: ${item.product}`,
                     );
                 }
             }
@@ -493,9 +478,7 @@ export async function clearCart(req, res) {
         console.error("Clear cart error:", error);
 
         return res.status(error.statusCode || 500).json({
-            message: error.statusCode
-                ? error.message
-                : "Internal Server Error",
+            message: error.statusCode ? error.message : "Internal Server Error",
         });
     }
 }

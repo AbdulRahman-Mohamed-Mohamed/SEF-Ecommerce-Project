@@ -1,66 +1,75 @@
-    import "dotenv/config";
+import "dotenv/config";
 
-    import express from "express";
-    import connectDB from "./DB/mongoose.js";
+import express from "express";
+import connectDB from "./DB/mongoose.js";
 
-    import authRoutes from "./routes/auth.routes.js";
-    import userRoutes from "./routes/user.routes.js";
+import authRoutes from "./routes/auth.routes.js";
+import userRoutes from "./routes/user.routes.js";
 
-    import cartRoutes from "./routes/cart.routes.js";
-    import adminCartRoutes from "./routes/admin.cart.routes.js";
+import cartRoutes from "./routes/cart.routes.js";
+import adminCartRoutes from "./routes/admin.cart.routes.js";
 
-    import wishlistRoutes from "./routes/wishlist.routes.js";
-    import adminWishlistRoutes from "./routes/admin.wishlist.routes.js";
+import wishlistRoutes from "./routes/wishlist.routes.js";
+import adminWishlistRoutes from "./routes/admin.wishlist.routes.js";
 
-    import orderRoutes from "./routes/order.routes.js";
+import productRoutes from "./routes/product.routes.js";
+import adminProductRoutes from "./routes/admin.product.routes.js";
 
-    const app = express();
+import orderRoutes from "./routes/order.routes.js";
 
-    const PORT = process.env.PORT || 5000;
+const app = express();
 
-    // Middlewares
-    app.use(express.json());
+const PORT = process.env.PORT || 5000;
 
-    // Home Route
-    app.get("/", (req, res) => {
+// Middlewares
+app.use(express.json());
+
+// Home Route
+app.get("/", (req, res) => {
     res.json({
         message: "SEF Ecommerce API is running",
     });
-    });
+});
 
-    // Auth Routes
-    app.use("/api/auth", authRoutes);
+// Auth Routes
+app.use("/api/auth", authRoutes);
 
-    // User Routes
-    app.use("/api/users", userRoutes);
-    // Customer Cart Routes
+// User Routes
+app.use("/api/users", userRoutes);
 
-    app.use("/api/carts", cartRoutes);
+// Product Routes
+app.use("/api/products", productRoutes);
 
-    // Admin Cart Routes
-    app.use("/api/admin", adminCartRoutes);
+// Admin Product Routes
+app.use("/api/admin/products", adminProductRoutes);
 
-    //Customers Wishlist Routes
-    app.use("/api/wishlists", wishlistRoutes);
+// Customer Cart Routes
+app.use("/api/carts", cartRoutes);
 
-    // Admin Wishlist Routes
-    app.use("/api/admin", adminWishlistRoutes);
+// Admin Cart Routes
+app.use("/api/admin", adminCartRoutes);
 
-    // order Routes
-    app.use("/api/orders", orderRoutes);
+//Customers Wishlist Routes
+app.use("/api/wishlists", wishlistRoutes);
 
-    // Start Server
-    const startServer = async () => {
+// Admin Wishlist Routes
+app.use("/api/admin", adminWishlistRoutes);
+
+// order Routes
+app.use("/api/orders", orderRoutes);
+
+// Start Server
+const startServer = async () => {
     try {
         await connectDB();
 
         app.listen(PORT, () => {
-        console.log(`Server is running on port ${PORT}`);
+            console.log(`Server is running on port ${PORT}`);
         });
     } catch (error) {
         console.error("Failed to start server:", error.message);
         process.exit(1);
     }
-    };
+};
 
-    startServer();
+startServer();
