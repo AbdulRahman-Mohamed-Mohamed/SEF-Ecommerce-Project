@@ -5,18 +5,35 @@ import User from "../models/User.model.js";
 // Get admin dashboard statistics
 export async function getDashboardStats(req, res) {
     try {
+        const today = new Date();
+
+        const startDate = new Date(
+            Date.UTC(
+                today.getUTCFullYear(),
+                today.getUTCMonth(),
+                today.getUTCDate() - 6,
+            ),
+        );
+
+        const endDate = new Date(
+            Date.UTC(
+                today.getUTCFullYear(),
+                today.getUTCMonth(),
+                today.getUTCDate() + 1,
+            ),
+        );
+
         const [
             revenueResult,
             totalOrders,
             ordersByStatus,
             topProducts,
-            dailyRevenueResult,  
+            dailyRevenueResult,
             latestOrders,
             totalCustomers,
             totalProducts,
             activeProducts,
         ] = await Promise.all([
-           
             Order.aggregate([
                 {
                     $facet: {
@@ -38,14 +55,18 @@ export async function getDashboardStats(req, res) {
                         _id: 0,
                         totalRevenue: {
                             $ifNull: [
-                                { $arrayElemAt: ["$paidOrders.totalRevenue", 0] },
+                                {
+                                    $arrayElemAt: [
+                                        "$paidOrders.totalRevenue",
+                                        0,
+                                    ],
+                                },
                                 0,
                             ],
                         },
                     },
                 },
             ]),
-
 
             Order.countDocuments(),
 
@@ -58,7 +79,6 @@ export async function getDashboardStats(req, res) {
                 },
             ]),
 
-           
             Order.aggregate([
                 {
                     $match: {
@@ -105,26 +125,13 @@ export async function getDashboardStats(req, res) {
                 },
             ]),
 
-
             Order.aggregate([
                 {
                     $match: {
                         paymentStatus: "paid",
                         createdAt: {
-                            $gte: new Date(
-                                Date.UTC(
-                                    new Date().getUTCFullYear(),
-                                    new Date().getUTCMonth(),
-                                    new Date().getUTCDate() - 6
-                                )
-                            ),
-                            $lt: new Date(
-                                Date.UTC(
-                                    new Date().getUTCFullYear(),
-                                    new Date().getUTCMonth(),
-                                    new Date().getUTCDate() + 1
-                                )
-                            ),
+                            $gte: startDate,
+                            $lt: endDate,
                         },
                     },
                 },
@@ -145,13 +152,12 @@ export async function getDashboardStats(req, res) {
 
             Order.find()
                 .select(
-                    "_id user totalPrice paymentMethod paymentStatus status createdAt"
+                    "_id user totalPrice paymentMethod paymentStatus status createdAt",
                 )
                 .populate("user", "username email")
                 .sort({ createdAt: -1 })
                 .limit(5)
                 .lean(),
-
 
             User.countDocuments({ role: "customer" }),
 
@@ -160,10 +166,8 @@ export async function getDashboardStats(req, res) {
             Product.countDocuments({ isActive: true }),
         ]);
 
-        const today = new Date();
-
         const revenueMap = new Map(
-            dailyRevenueResult.map(({ _id, revenue }) => [_id, revenue])
+            dailyRevenueResult.map(({ _id, revenue }) => [_id, revenue]),
         );
 
         const dailyRevenue = Array.from({ length: 7 }, (_, index) => {
@@ -171,8 +175,8 @@ export async function getDashboardStats(req, res) {
                 Date.UTC(
                     today.getUTCFullYear(),
                     today.getUTCMonth(),
-                    today.getUTCDate() - 6 + index
-                )
+                    today.getUTCDate() - 6 + index,
+                ),
             );
 
             const dateString = date.toISOString().slice(0, 10);
@@ -220,7 +224,6 @@ export async function getDashboardStats(req, res) {
                 },
             },
         });
-
     } catch (error) {
         console.error("Get dashboard stats error:", error);
         return res.status(500).json({

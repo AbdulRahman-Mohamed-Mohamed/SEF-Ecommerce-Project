@@ -10,7 +10,6 @@ export const getAllWishlists = async (req, res) => {
         const [wishlists, total] = await Promise.all([
             Wishlist.find()
                 .populate("user", "username email")
-                .populate("products", "name images price averageRating")      
                 .sort({ createdAt: -1, _id: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -86,7 +85,7 @@ export const getWishlistStats = async (req, res) => {
             {
                 $unwind: "$product",
             },
-          
+
             // 8. Select the response fields
             {
                 $project: {
@@ -106,15 +105,14 @@ export const getWishlistStats = async (req, res) => {
             },
         ]);
 
-      
         return res.status(200).json({
             message: "Wishlist statistics retrieved successfully",
-            stats, 
+            stats,
         });
     } catch (error) {
         console.error("Get wishlist stats error:", error);
         return res.status(500).json({
-            message: "Internal Server Error" 
+            message: "Internal Server Error",
         });
     }
 };

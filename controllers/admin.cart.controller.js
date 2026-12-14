@@ -12,6 +12,7 @@ export async function getAllCarts(req, res) {
         const [carts, totalCarts] = await Promise.all([
             Cart.find(filter)
                 .populate("user", "username email")
+                .populate("items.product", "name images price")
                 .select("user items coupon createdAt updatedAt")
                 .sort({ createdAt: -1 })
                 .skip((page - 1) * limit)
@@ -22,7 +23,6 @@ export async function getAllCarts(req, res) {
 
         return res.status(200).json({
             message: "Carts retrieved successfully",
-            count: carts.length,
             carts,
             pagination: {
                 totalCarts,

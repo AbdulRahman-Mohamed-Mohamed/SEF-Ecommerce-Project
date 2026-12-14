@@ -21,7 +21,7 @@ const wishlistSchema = new Schema(
 );
 
 wishlistSchema.pre(["find", "findOne"], function () {
-    this.populate("products");
+    this.populate("products", "name images price averageRating");
 });
 
 const Wishlist = model("Wishlist", wishlistSchema);
