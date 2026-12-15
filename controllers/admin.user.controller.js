@@ -4,6 +4,9 @@ import User from "../models/User.model.js";
 import Order from "../models/Order.model.js";
 import Cart from "../models/Cart.model.js";
 import Wishlist from "../models/Wishlist.model.js";
+import Product from "../models/Product.model.js";
+
+const DEFAULT_AVATAR = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
 
 // Remove sensitive fields before returning user data
 const sanitizeUser = (user) => {
@@ -101,7 +104,7 @@ export async function createUser(req, res) {
             email,
             password,
             phone,
-            avatar,
+            avatar: avatar || DEFAULT_AVATAR,
             role,
             addresses,
             isVerified: true,
@@ -140,6 +143,10 @@ export async function updateUser(req, res) {
     try {
         const { id } = req.params;
         const updates = req.body;
+
+        if (updates.avatar === "") {
+            updates.avatar = DEFAULT_AVATAR;
+        }
 
         const user = await User.findById(id);
 
@@ -253,6 +260,20 @@ export async function deleteUser(req, res) {
                 throw error;
             }
 
+            // Restore stock reserved by the user's cart
+            const cart = await Cart.findOne({ user: id }).session(session);
+
+            if (cart) {
+                for (const item of cart.items) {
+                    await Product.updateOne(
+                        { _id: item.product },
+                        { $inc: { stock: item.quantity } },
+                        { session },
+                    );
+                }
+            }
+
+            // Delete user and related data
             await User.deleteOne({ _id: id }).session(session);
 
             await Cart.deleteOne({ user: id }).session(session);

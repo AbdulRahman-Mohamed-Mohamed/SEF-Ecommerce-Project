@@ -52,8 +52,6 @@ export const adminCreateUserSchema = Joi.object({
 export const adminUpdateUserSchema = Joi.object({
     username: Joi.string().trim().min(2).max(50),
 
-    email: Joi.string().trim().lowercase().email(),
-
     phone: Joi.string()
         .trim()
         .pattern(/^[+0-9\s()-]*$/)
@@ -65,8 +63,6 @@ export const adminUpdateUserSchema = Joi.object({
     role: Joi.string().valid("admin", "customer"),
 
     addresses: Joi.array().items(addressSchema).max(10),
-
-    isVerified: Joi.boolean(),
 })
     .min(1)
     .unknown(false);
