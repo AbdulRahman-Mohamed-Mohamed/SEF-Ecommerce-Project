@@ -4,7 +4,9 @@ import express from "express";
 import connectDB from "./DB/mongoose.js";
 
 import authRoutes from "./routes/auth.routes.js";
+
 import userRoutes from "./routes/user.routes.js";
+import adminUserRoutes from "./routes/admin.user.routes.js";
 
 import cartRoutes from "./routes/cart.routes.js";
 import adminCartRoutes from "./routes/admin.cart.routes.js";
@@ -40,6 +42,9 @@ app.use("/api/auth", authRoutes);
 
 // User Routes
 app.use("/api/users", userRoutes);
+
+// Admin User Routes
+app.use("/api/users", adminUserRoutes);
 
 // Product Routes
 app.use("/api/products", productRoutes);
