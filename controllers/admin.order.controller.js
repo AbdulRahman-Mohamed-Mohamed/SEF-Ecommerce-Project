@@ -1,7 +1,34 @@
 import mongoose from "mongoose";
 
 import Order from "../models/Order.model.js";
+import Product from "../models/Product.model.js";
 import { sendOrderStatusEmail } from "../utils/sendEmail.js";
+
+const allowedStatusTransitions = {
+    pending: ["confirmed", "cancelled"],
+    confirmed: ["processing", "cancelled"],
+    processing: ["shipped", "cancelled"],
+    shipped: ["delivered"],
+    delivered: ["returned"],
+    cancelled: [],
+    returned: [],
+};
+
+async function withOrderTransaction(callback) {
+    const session = await mongoose.startSession();
+
+    try {
+        let result;
+
+        await session.withTransaction(async () => {
+            result = await callback(session);
+        });
+
+        return result;
+    } finally {
+        await session.endSession();
+    }
+}
 
 // Get all orders (Admin)
 export async function getAllOrders(req, res) {
@@ -95,6 +122,7 @@ export async function getOrderById(req, res) {
 }
 
 // Update order status (Admin)
+
 export async function updateOrderStatus(req, res) {
     try {
         const { id } = req.params;
@@ -106,65 +134,117 @@ export async function updateOrderStatus(req, res) {
             });
         }
 
-        const order = await Order.findById(id).populate(
-            "user",
-            "username email",
-        );
+        const result = await withOrderTransaction(async (session) => {
+            const order = await Order.findById(id).session(session);
 
-        if (!order) {
-            return res.status(404).json({
-                message: "Order not found",
-            });
-        }
+            if (!order) {
+                const error = new Error("Order not found");
+                error.statusCode = 404;
+                throw error;
+            }
 
-        if (order.status === status) {
-            return res.status(200).json({
-                message: "Order status is already up to date",
+            if (order.status === status) {
+                return {
+                    order,
+                    statusChanged: false,
+                };
+            }
+
+            const allowedTransitions = allowedStatusTransitions[order.status];
+
+            if (!allowedTransitions.includes(status)) {
+                const error = new Error(
+                    `Cannot change order status from ${order.status} to ${status}`,
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            // Restore stock when the admin cancels the order
+            if (status === "cancelled") {
+                for (const item of order.items) {
+                    const stockUpdate = await Product.updateOne(
+                        { _id: item.product },
+                        { $inc: { stock: item.quantity } },
+                        { session },
+                    );
+
+                    if (stockUpdate.matchedCount === 0) {
+                        const error = new Error(
+                            `Product not found: ${item.product}`,
+                        );
+                        error.statusCode = 404;
+                        throw error;
+                    }
+                }
+
+                order.cancelledAt = new Date();
+            }
+
+            // Record delivery time
+            if (status === "delivered") {
+                order.deliveredAt = new Date();
+
+                // Cash payment is collected upon delivery
+                if (
+                    order.paymentMethod === "cash" &&
+                    order.paymentStatus === "pending"
+                ) {
+                    order.paymentStatus = "paid";
+                    order.paidAt = new Date();
+                }
+            }
+
+            order.status = status;
+
+            await order.save({ session });
+
+            return {
                 order,
-            });
-        }
+                statusChanged: true,
+            };
+        });
 
-        order.status = status;
-
-        if (status === "delivered") {
-            order.deliveredAt = new Date();
-        }
-
-        if (status === "cancelled") {
-            order.cancelledAt = new Date();
-        }
-
-        await order.save();
+        const { order, statusChanged } = result;
 
         let emailSent = false;
 
-        if (order.user?.email) {
-            try {
-                await sendOrderStatusEmail({
-                    to: order.user.email,
-                    customerName: order.user.username,
-                    orderId: order._id,
-                    status: order.status,
-                });
+        if (statusChanged) {
+            const populatedOrder = await order.populate(
+                "user",
+                "username email",
+            );
 
-                emailSent = true;
-            } catch (emailError) {
-                console.error("Order status email failed:", emailError);
+            if (populatedOrder.user?.email) {
+                try {
+                    await sendOrderStatusEmail({
+                        to: populatedOrder.user.email,
+                        customerName: populatedOrder.user.username,
+                        orderId: populatedOrder._id,
+                        status: populatedOrder.status,
+                    });
+
+                    emailSent = true;
+                } catch (emailError) {
+                    console.error("Order status email failed:", emailError);
+                }
             }
         }
 
         return res.status(200).json({
-            message: emailSent
-                ? "Order status updated successfully. Email sent successfully."
-                : "Order status updated successfully, but the email could not be sent.",
+            message: !statusChanged
+                ? "Order status is already up to date"
+                : emailSent
+                  ? "Order status updated successfully. Email sent successfully."
+                  : "Order status updated successfully, but the email could not be sent.",
             emailSent,
             order,
         });
     } catch (error) {
-        console.error(error);
+        console.error("Update order status error:", error);
 
-        return res.status(500).json({
-            message: "Internal Server Error",
+        return res.status(error.statusCode || 500).json({
+            message: error.statusCode ? error.message : "Internal Server Error",
         });
     }
 }
