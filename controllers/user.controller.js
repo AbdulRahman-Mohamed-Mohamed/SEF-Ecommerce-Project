@@ -45,7 +45,7 @@ export async function updateProfile(req, res) {
 
         if (updates.avatar === "") {
             updates.avatar =
-                "http://cdn-icons-png.flaticon.com/512/149/149071.png";
+                "https://cdn-icons-png.flaticon.com/512/149/149071.png";
         }
 
         if (Object.keys(updates).length === 0) {
