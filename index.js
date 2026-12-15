@@ -21,6 +21,7 @@ import adminOrderRoutes from "./routes/admin.order.routes.js";
 import adminDashboardRoutes from "./routes/admin.dashboard.routes.js";
 
 const app = express();
+app.disable("x-powered-by");
 
 const PORT = process.env.PORT || 5000;
 
@@ -81,4 +82,4 @@ const startServer = async () => {
     }
 };
 
-startServer();
+void startServer();

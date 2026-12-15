@@ -386,7 +386,7 @@ export async function applyCoupon(req, res) {
             message: "Coupon applied successfully",
             cart,
         });
-    } catch (error) {
+    } catch {
         return res.status(500).json({
             message: "Internal Server Error",
         });
@@ -422,7 +422,7 @@ export async function removeCoupon(req, res) {
             message: "Coupon removed successfully",
             cart,
         });
-    } catch (error) {
+    } catch {
         return res.status(500).json({
             message: "Internal Server Error",
         });

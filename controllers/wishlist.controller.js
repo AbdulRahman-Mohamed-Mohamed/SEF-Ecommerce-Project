@@ -10,15 +10,15 @@ export const getMyWishlist = async (req, res) => {
             { user: userId },
             {
                 $setOnInsert: {
-                user: userId,
-                products: [],
+                    user: userId,
+                    products: [],
                 },
             },
             {
                 new: true,
                 upsert: true,
                 setDefaultsOnInsert: true,
-            }
+            },
         ).populate("products");
 
         return res.status(200).json({
@@ -64,14 +64,14 @@ export const addToWishlist = async (req, res) => {
                     upsert: true,
                     setDefaultsOnInsert: true,
                     runValidators: true,
-                }
+                },
             );
         } catch (error) {
             // Another concurrent request may have created this user's wishlist.
             if (error.code !== 11000) {
                 throw error;
             }
-            
+
             // Retry without upsert because the wishlist should now exist.
             wishlist = await Wishlist.findOneAndUpdate(
                 { user: userId },
@@ -83,7 +83,7 @@ export const addToWishlist = async (req, res) => {
                 {
                     new: true,
                     runValidators: true,
-                }
+                },
             );
         }
 
@@ -97,7 +97,7 @@ export const addToWishlist = async (req, res) => {
             message: "Wishlist updated successfully",
             wishlist,
         });
-    } catch (error) {
+    } catch {
         return res.status(500).json({ message: "Internal Server Error" });
     }
 };
@@ -120,7 +120,7 @@ export const removeFromWishlist = async (req, res) => {
             },
             {
                 new: true,
-            }
+            },
         );
 
         if (!wishlist) {
@@ -159,7 +159,7 @@ export const clearWishlist = async (req, res) => {
                 new: true,
                 upsert: true,
                 setDefaultsOnInsert: true,
-            }
+            },
         ).populate("products");
 
         return res.status(200).json({
