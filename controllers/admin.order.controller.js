@@ -161,6 +161,7 @@ export async function updateOrderStatus(req, res) {
             }
 
             // Restore stock when the admin cancels the order
+
             if (status === "cancelled") {
                 for (const item of order.items) {
                     const stockUpdate = await Product.updateOne(
@@ -169,12 +170,11 @@ export async function updateOrderStatus(req, res) {
                         { session },
                     );
 
+                    // The product may have been deleted after the order was created.
                     if (stockUpdate.matchedCount === 0) {
-                        const error = new Error(
-                            `Product not found: ${item.product}`,
+                        console.warn(
+                            `Cannot restore stock: product ${item.product} no longer exists.`,
                         );
-                        error.statusCode = 404;
-                        throw error;
                     }
                 }
 
@@ -247,8 +247,8 @@ export async function updateOrderStatus(req, res) {
             message: !statusChanged
                 ? "Order status is already up to date"
                 : emailSent
-                ? "Order status updated successfully. Email sent successfully."
-                : "Order status updated successfully, but the email could not be sent.",
+                  ? "Order status updated successfully. Email sent successfully."
+                  : "Order status updated successfully, but the email could not be sent.",
             emailSent,
             order,
         });

@@ -199,10 +199,12 @@ export const cancelOrder = async (req, res) => {
                     },
                 );
 
+                // The product may have been deleted after the order was created.
+                // There is no stock document to restore in that case.
                 if (!updatedProduct) {
-                    const error = new Error("Product Not Found");
-                    error.statusCode = 404;
-                    throw error;
+                    console.warn(
+                        `Cannot restore stock: product ${item.product} no longer exists.`,
+                    );
                 }
             }
 
