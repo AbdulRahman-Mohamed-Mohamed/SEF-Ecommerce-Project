@@ -5,6 +5,126 @@ import User from "../models/User.model.js";
 import OTP from "../models/Otp.model.js";
 import sendEmail from "../utils/sendEmail.js";
 
+const OTP_EXPIRY_MS = 10 * 60 * 1000;
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
+
+const MAX_ATTEMPTS_MESSAGE =
+    "Maximum OTP attempts reached. Please request a new OTP.";
+
+// Check if the OTP was sent less than 60 seconds ago
+const isResendCooldownActive = (existingOtp, now) => {
+    if (!existingOtp?.lastSentAt) {
+        return false;
+    }
+
+    const elapsedTime = now.getTime() - existingOtp.lastSentAt.getTime();
+
+    return elapsedTime < OTP_RESEND_COOLDOWN_MS;
+};
+
+// Replace the existing OTP atomically, or create a new one.
+// Returns null if another request created or updated the OTP first,
+// so each caller can decide how to respond.
+const saveOtpRecord = async ({
+    existingOtp,
+    email,
+    purpose,
+    hashedOtp,
+    expiresAt,
+    userData,
+    now,
+}) => {
+    if (existingOtp) {
+        return OTP.findOneAndUpdate(
+            {
+                _id: existingOtp._id,
+                email,
+                purpose,
+                lastSentAt: existingOtp.lastSentAt,
+            },
+            {
+                $set: {
+                    otp: hashedOtp,
+                    expiresAt,
+                    userData,
+                    attempts: 0,
+                    lastSentAt: now,
+                },
+            },
+            {
+                returnDocument: "after",
+                runValidators: true,
+            },
+        );
+    }
+
+    try {
+        return await OTP.create({
+            email,
+            purpose,
+            otp: hashedOtp,
+            expiresAt,
+            userData,
+            attempts: 0,
+            lastSentAt: now,
+        });
+    } catch (error) {
+        // Duplicate key: another request created the OTP first
+        if (error.code === 11000) {
+            return null;
+        }
+
+        throw error;
+    }
+};
+
+// Reject expired OTPs (and delete them) or OTPs with too many attempts.
+// Returns { status, message } when the OTP cannot be used, otherwise null.
+const getOtpStateError = async (otpRecord) => {
+    // Check OTP expiration
+    if (otpRecord.expiresAt <= new Date()) {
+        await OTP.deleteOne({
+            _id: otpRecord._id,
+            otp: otpRecord.otp,
+        });
+
+        return {
+            status: 400,
+            message: "OTP has expired. Please request a new one.",
+        };
+    }
+
+    // Check maximum attempts
+    if (otpRecord.attempts >= MAX_OTP_ATTEMPTS) {
+        return {
+            status: 429,
+            message: MAX_ATTEMPTS_MESSAGE,
+        };
+    }
+
+    return null;
+};
+
+// Atomically count a failed attempt for this exact OTP version.
+// Returns null if the OTP changed, expired, or reached the attempt limit.
+const incrementOtpAttempts = (otpRecord, purpose) =>
+    OTP.findOneAndUpdate(
+        {
+            _id: otpRecord._id,
+            otp: otpRecord.otp,
+            purpose,
+            attempts: { $lt: MAX_OTP_ATTEMPTS },
+            expiresAt: { $gt: new Date() },
+        },
+        {
+            $inc: { attempts: 1 },
+        },
+        {
+            returnDocument: "after",
+        },
+    );
+
 // Send registration OTP
 export const sendRegisterOtp = async (req, res) => {
     try {
@@ -27,16 +147,11 @@ export const sendRegisterOtp = async (req, res) => {
             purpose: "registration",
         });
 
-        if (existingOtp?.lastSentAt) {
-            const elapsedTime =
-                now.getTime() - existingOtp.lastSentAt.getTime();
-
-            if (elapsedTime < 60 * 1000) {
-                return res.status(429).json({
-                    message:
-                        "Please wait 60 seconds before requesting another OTP.",
-                });
-            }
+        if (isResendCooldownActive(existingOtp, now)) {
+            return res.status(429).json({
+                message:
+                    "Please wait 60 seconds before requesting another OTP.",
+            });
         }
 
         const otp = randomInt(100000, 1000000).toString();
@@ -46,68 +161,28 @@ export const sendRegisterOtp = async (req, res) => {
         // Hash password before storing temporary registration data
         const hashedPassword = await bcryptjs.hash(password, 10);
 
-        const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+        const expiresAt = new Date(Date.now() + OTP_EXPIRY_MS);
 
-        let otpRecord;
+        const otpRecord = await saveOtpRecord({
+            existingOtp,
+            email,
+            purpose: "registration",
+            hashedOtp,
+            expiresAt,
+            userData: {
+                username,
+                email,
+                hashedPassword,
+            },
+            now,
+        });
 
-        if (existingOtp) {
-            otpRecord = await OTP.findOneAndUpdate(
-                {
-                    _id: existingOtp._id,
-                    email,
-                    purpose: "registration",
-                    lastSentAt: existingOtp.lastSentAt,
-                },
-                {
-                    $set: {
-                        otp: hashedOtp,
-                        expiresAt,
-                        userData: {
-                            username,
-                            email,
-                            hashedPassword,
-                        },
-                        attempts: 0,
-                        lastSentAt: now,
-                    },
-                },
-                {
-                    returnDocument: "after",
-                    runValidators: true,
-                },
-            );
-
-            if (!otpRecord) {
-                return res.status(429).json({
-                    message:
-                        "Please wait 60 seconds before requesting another OTP.",
-                });
-            }
-        } else {
-            try {
-                otpRecord = await OTP.create({
-                    email,
-                    purpose: "registration",
-                    otp: hashedOtp,
-                    expiresAt,
-                    userData: {
-                        username,
-                        email,
-                        hashedPassword,
-                    },
-                    attempts: 0,
-                    lastSentAt: now,
-                });
-            } catch (error) {
-                if (error.code === 11000) {
-                    return res.status(429).json({
-                        message:
-                            "Please wait 60 seconds before requesting another OTP.",
-                    });
-                }
-
-                throw error;
-            }
+        // Another request already sent or created an OTP at the same time
+        if (!otpRecord) {
+            return res.status(429).json({
+                message:
+                    "Please wait 60 seconds before requesting another OTP.",
+            });
         }
 
         // Send OTP email
@@ -174,23 +249,12 @@ export const verifyRegisterOtp = async (req, res) => {
             });
         }
 
-        // Check OTP expiration
-        if (otpRecord.expiresAt <= new Date()) {
-            await OTP.deleteOne({
-                _id: otpRecord._id,
-                otp: otpRecord.otp,
-            });
+        // Check OTP expiration and maximum attempts
+        const otpStateError = await getOtpStateError(otpRecord);
 
-            return res.status(400).json({
-                message: "OTP has expired. Please request a new one.",
-            });
-        }
-
-        // Check maximum attempts
-        if (otpRecord.attempts >= 5) {
-            return res.status(429).json({
-                message:
-                    "Maximum OTP attempts reached. Please request a new OTP.",
+        if (otpStateError) {
+            return res.status(otpStateError.status).json({
+                message: otpStateError.message,
             });
         }
 
@@ -199,20 +263,9 @@ export const verifyRegisterOtp = async (req, res) => {
 
         // Handle incorrect OTP atomically
         if (!isOtpValid) {
-            const updatedOtp = await OTP.findOneAndUpdate(
-                {
-                    _id: otpRecord._id,
-                    otp: otpRecord.otp,
-                    purpose: "registration",
-                    attempts: { $lt: 5 },
-                    expiresAt: { $gt: new Date() },
-                },
-                {
-                    $inc: { attempts: 1 },
-                },
-                {
-                    returnDocument: "after",
-                },
+            const updatedOtp = await incrementOtpAttempts(
+                otpRecord,
+                "registration",
             );
 
             // OTP changed, expired, or attempts already reached
@@ -223,10 +276,9 @@ export const verifyRegisterOtp = async (req, res) => {
                 });
             }
 
-            if (updatedOtp.attempts >= 5) {
+            if (updatedOtp.attempts >= MAX_OTP_ATTEMPTS) {
                 return res.status(429).json({
-                    message:
-                        "Maximum OTP attempts reached. Please request a new OTP.",
+                    message: MAX_ATTEMPTS_MESSAGE,
                 });
             }
 
@@ -272,7 +324,7 @@ export const verifyRegisterOtp = async (req, res) => {
                         _id: otpRecord._id,
                         otp: otpRecord.otp,
                         purpose: "registration",
-                        attempts: { $lt: 5 },
+                        attempts: { $lt: MAX_OTP_ATTEMPTS },
                         expiresAt: { $gt: new Date() },
                     },
                     { session },
@@ -360,65 +412,27 @@ export const sendForgotPasswordOtp = async (req, res) => {
         });
 
         // Check resend cooldown
-        if (existingOtp?.lastSentAt) {
-            const elapsedTime =
-                now.getTime() - existingOtp.lastSentAt.getTime();
-
-            if (elapsedTime < 60 * 1000) {
-                return res.status(200).json(genericResponse);
-            }
+        if (isResendCooldownActive(existingOtp, now)) {
+            return res.status(200).json(genericResponse);
         }
 
         const otp = randomInt(100000, 1000000).toString();
         const hashedOtp = await bcryptjs.hash(otp, 10);
-        const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+        const expiresAt = new Date(Date.now() + OTP_EXPIRY_MS);
 
-        let otpRecord;
+        const otpRecord = await saveOtpRecord({
+            existingOtp,
+            email,
+            purpose: "password-reset",
+            hashedOtp,
+            expiresAt,
+            userData: null,
+            now,
+        });
 
-        if (existingOtp) {
-            otpRecord = await OTP.findOneAndUpdate(
-                {
-                    _id: existingOtp._id,
-                    email,
-                    purpose: "password-reset",
-                    lastSentAt: existingOtp.lastSentAt,
-                },
-                {
-                    $set: {
-                        otp: hashedOtp,
-                        expiresAt,
-                        attempts: 0,
-                        lastSentAt: now,
-                        userData: null,
-                    },
-                },
-                {
-                    returnDocument: "after",
-                    runValidators: true,
-                },
-            );
-
-            if (!otpRecord) {
-                return res.status(200).json(genericResponse);
-            }
-        } else {
-            try {
-                otpRecord = await OTP.create({
-                    email,
-                    purpose: "password-reset",
-                    otp: hashedOtp,
-                    expiresAt,
-                    attempts: 0,
-                    lastSentAt: now,
-                    userData: null,
-                });
-            } catch (error) {
-                if (error.code === 11000) {
-                    return res.status(200).json(genericResponse);
-                }
-
-                throw error;
-            }
+        // Another request already sent or created an OTP at the same time
+        if (!otpRecord) {
+            return res.status(200).json(genericResponse);
         }
 
         // Send password reset OTP email
@@ -475,41 +489,20 @@ export const verifyForgotPasswordOtp = async (req, res) => {
             });
         }
 
-        if (otpRecord.expiresAt <= new Date()) {
-            await OTP.deleteOne({
-                _id: otpRecord._id,
-                otp: otpRecord.otp,
-            });
+        const otpStateError = await getOtpStateError(otpRecord);
 
-            return res.status(400).json({
-                message: "OTP has expired. Please request a new one.",
-            });
-        }
-
-        if (otpRecord.attempts >= 5) {
-            return res.status(429).json({
-                message:
-                    "Maximum OTP attempts reached. Please request a new OTP.",
+        if (otpStateError) {
+            return res.status(otpStateError.status).json({
+                message: otpStateError.message,
             });
         }
 
         const isOtpValid = await bcryptjs.compare(otp, otpRecord.otp);
 
         if (!isOtpValid) {
-            const updatedOtp = await OTP.findOneAndUpdate(
-                {
-                    _id: otpRecord._id,
-                    otp: otpRecord.otp,
-                    purpose: "password-reset",
-                    attempts: { $lt: 5 },
-                    expiresAt: { $gt: new Date() },
-                },
-                {
-                    $inc: { attempts: 1 },
-                },
-                {
-                    returnDocument: "after",
-                },
+            const updatedOtp = await incrementOtpAttempts(
+                otpRecord,
+                "password-reset",
             );
 
             if (!updatedOtp) {
@@ -518,10 +511,9 @@ export const verifyForgotPasswordOtp = async (req, res) => {
                 });
             }
 
-            if (updatedOtp.attempts >= 5) {
+            if (updatedOtp.attempts >= MAX_OTP_ATTEMPTS) {
                 return res.status(429).json({
-                    message:
-                        "Maximum OTP attempts reached. Please request a new OTP.",
+                    message: MAX_ATTEMPTS_MESSAGE,
                 });
             }
 
@@ -542,7 +534,7 @@ export const verifyForgotPasswordOtp = async (req, res) => {
                 _id: otpRecord._id,
                 otp: otpRecord.otp,
                 purpose: "password-reset",
-                attempts: { $lt: 5 },
+                attempts: { $lt: MAX_OTP_ATTEMPTS },
                 expiresAt: { $gt: new Date() },
             },
             {

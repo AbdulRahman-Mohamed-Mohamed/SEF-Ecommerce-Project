@@ -18,6 +18,42 @@ const { default: app } = await import("../app.js");
 
 let mongoServer;
 
+// Create a user for testing
+async function createTestUser({
+    username = "Test User",
+    email,
+    password = "TestPassword123",
+    role = "customer",
+    isVerified = true,
+} = {}) {
+    return User.create({
+        username,
+        email,
+        password,
+        role,
+        isVerified,
+    });
+}
+
+// Create an authentication token for a user
+function createAuthToken(user) {
+    return jwt.sign(
+        {
+            sub: user._id.toString(),
+            tokenVersion: user.tokenVersion,
+        },
+        process.env.JWT_SECRET,
+    );
+}
+
+// Create an authenticated user for testing
+async function createAuthenticatedUser(userData) {
+    const user = await createTestUser(userData);
+    const token = createAuthToken(user);
+
+    return { user, token };
+}
+
 before(async () => {
     mongoServer = await MongoMemoryReplSet.create({
         replSet: {
@@ -49,7 +85,7 @@ test("GET / should return API status", async () => {
 test("User password should be hashed before saving", async () => {
     const plainPassword = "TestPassword123";
 
-    const user = await User.create({
+    const user = await createTestUser({
         username: "Test User",
         email: "test-user@example.com",
         password: plainPassword,
@@ -190,21 +226,10 @@ test("GET /api/users/me should reject an invalid authorization format", async ()
 });
 
 test("Customer should not access admin user routes", async () => {
-    const user = await User.create({
+    const { token } = await createAuthenticatedUser({
         username: "Test Customer",
         email: "test-customer@example.com",
-        password: "TestPassword123",
-        role: "customer",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: user._id.toString(),
-            tokenVersion: user.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const response = await request(app)
         .get("/api/users/all")
@@ -215,21 +240,10 @@ test("Customer should not access admin user routes", async () => {
 });
 
 test("Authenticated customer should access their own profile", async () => {
-    const user = await User.create({
+    const { user, token } = await createAuthenticatedUser({
         username: "Profile Customer",
         email: "profile-customer@example.com",
-        password: "TestPassword123",
-        role: "customer",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: user._id.toString(),
-            tokenVersion: user.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const response = await request(app)
         .get("/api/users/me")
@@ -248,21 +262,11 @@ test("Authenticated customer should access their own profile", async () => {
 });
 
 test("Authenticated admin should access all users", async () => {
-    const admin = await User.create({
+    const { user: admin, token } = await createAuthenticatedUser({
         username: "Test Admin",
         email: "test-admin@example.com",
-        password: "TestPassword123",
         role: "admin",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: admin._id.toString(),
-            tokenVersion: admin.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const response = await request(app)
         .get("/api/users/all?page=1&limit=10")
@@ -295,21 +299,11 @@ test("Unknown routes should return 404", async () => {
 });
 
 test("Product upload should reject unsupported file types", async () => {
-    const admin = await User.create({
+    const { token } = await createAuthenticatedUser({
         username: "Upload Test Admin",
         email: "upload-test-admin@example.com",
-        password: "TestPassword123",
         role: "admin",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: admin._id.toString(),
-            tokenVersion: admin.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const response = await request(app)
         .post("/api/products")
@@ -327,21 +321,11 @@ test("Product upload should reject unsupported file types", async () => {
 });
 
 test("Product upload should reject files larger than 5MB", async () => {
-    const admin = await User.create({
+    const { token } = await createAuthenticatedUser({
         username: "Large Upload Admin",
         email: "large-upload-admin@example.com",
-        password: "TestPassword123",
         role: "admin",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: admin._id.toString(),
-            tokenVersion: admin.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const largeFile = Buffer.alloc(5 * 1024 * 1024 + 1);
 
@@ -361,12 +345,10 @@ test("Product upload should reject files larger than 5MB", async () => {
 });
 
 test("Public users should not access inactive product details", async () => {
-    const admin = await User.create({
+    const admin = await createTestUser({
         username: "Inactive Product Admin",
         email: "inactive-product-admin@example.com",
-        password: "TestPassword123",
         role: "admin",
-        isVerified: true,
     });
 
     const product = await Product.create({
@@ -393,12 +375,9 @@ test("Public users should not access inactive product details", async () => {
 });
 
 test("Deleted products should be removed from the cart when retrieving it", async () => {
-    const user = await User.create({
+    const { user, token } = await createAuthenticatedUser({
         username: "Cart Cleanup Customer",
         email: "cart-cleanup@example.com",
-        password: "TestPassword123",
-        role: "customer",
-        isVerified: true,
     });
 
     const product = await Product.create({
@@ -437,14 +416,6 @@ test("Deleted products should be removed from the cart when retrieving it", asyn
 
     await Product.deleteOne({ _id: product._id });
 
-    const token = jwt.sign(
-        {
-            sub: user._id.toString(),
-            tokenVersion: user.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
-
     const response = await request(app)
         .get("/api/carts")
         .set("Authorization", `Bearer ${token}`);
@@ -472,21 +443,10 @@ test("Product reviews should reject an invalid product ID", async () => {
 });
 
 test("Product review deletion should reject an invalid review ID", async () => {
-    const user = await User.create({
+    const { token } = await createAuthenticatedUser({
         username: "Invalid Review Test",
         email: "invalid-review-test@example.com",
-        password: "TestPassword123",
-        role: "customer",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: user._id.toString(),
-            tokenVersion: user.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const validProductId = new mongoose.Types.ObjectId().toString();
 
@@ -498,21 +458,10 @@ test("Product review deletion should reject an invalid review ID", async () => {
 });
 
 test("Customer should not access admin orders routes", async () => {
-    const user = await User.create({
+    const { token } = await createAuthenticatedUser({
         username: "Orders Access Customer",
         email: "orders-access-customer@example.com",
-        password: "TestPassword123",
-        role: "customer",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: user._id.toString(),
-            tokenVersion: user.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const response = await request(app)
         .get("/api/admin")
@@ -522,21 +471,11 @@ test("Customer should not access admin orders routes", async () => {
 });
 
 test("Authenticated admin should access all orders", async () => {
-    const admin = await User.create({
+    const { token } = await createAuthenticatedUser({
         username: "Orders Test Admin",
         email: "orders-test-admin@example.com",
-        password: "TestPassword123",
         role: "admin",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: admin._id.toString(),
-            tokenVersion: admin.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const response = await request(app)
         .get("/api/admin?page=1&limit=10")
@@ -553,21 +492,11 @@ test("Authenticated admin should access all orders", async () => {
 });
 
 test("Admin should not skip order status transitions", async () => {
-    const admin = await User.create({
+    const { user: admin, token } = await createAuthenticatedUser({
         username: "Invalid Transition Admin",
         email: "invalid-transition-admin@example.com",
-        password: "TestPassword123",
         role: "admin",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: admin._id.toString(),
-            tokenVersion: admin.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const order = await Order.create({
         user: admin._id,
@@ -610,21 +539,11 @@ test("Admin should not skip order status transitions", async () => {
 });
 
 test("Admin cancellation should restore product stock", async () => {
-    const admin = await User.create({
+    const { user: admin, token } = await createAuthenticatedUser({
         username: "Cancel Order Admin",
         email: "cancel-order-admin@example.com",
-        password: "TestPassword123",
         role: "admin",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: admin._id.toString(),
-            tokenVersion: admin.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const product = await Product.create({
         name: "Cancellation Test Product",
@@ -687,21 +606,11 @@ test("Admin cancellation should restore product stock", async () => {
 });
 
 test("Delivering a cash order should mark payment as paid", async () => {
-    const admin = await User.create({
+    const { user: admin, token } = await createAuthenticatedUser({
         username: "Deliver Order Admin",
         email: "deliver-order-admin@example.com",
-        password: "TestPassword123",
         role: "admin",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: admin._id.toString(),
-            tokenVersion: admin.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const order = await Order.create({
         user: admin._id,
@@ -749,21 +658,11 @@ test("Delivering a cash order should mark payment as paid", async () => {
 });
 
 test("Admin should not return an unpaid order", async () => {
-    const admin = await User.create({
+    const { user: admin, token } = await createAuthenticatedUser({
         username: "Return Order Admin",
         email: "return-order-admin@example.com",
-        password: "TestPassword123",
         role: "admin",
-        isVerified: true,
     });
-
-    const token = jwt.sign(
-        {
-            sub: admin._id.toString(),
-            tokenVersion: admin.tokenVersion,
-        },
-        process.env.JWT_SECRET,
-    );
 
     const order = await Order.create({
         user: admin._id,
