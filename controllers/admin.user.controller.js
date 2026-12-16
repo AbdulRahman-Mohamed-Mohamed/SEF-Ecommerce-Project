@@ -20,6 +20,27 @@ const sanitizeUser = (user) => {
     return userObject;
 };
 
+const handleUserWriteError = (error, res, operation) => {
+    if (error.code === 11000) {
+        return res.status(409).json({
+            message: "A user with this email already exists",
+        });
+    }
+
+    console.error(`${operation} error:`, error);
+
+    if (error.name === "ValidationError") {
+        return res.status(400).json({
+            message: "Invalid user data",
+            errors: error.message,
+        });
+    }
+
+    return res.status(500).json({
+        message: "Internal Server Error",
+    });
+};
+
 // Get all users (Admin)
 export async function getAllUsers(req, res) {
     try {
@@ -117,24 +138,7 @@ export async function createUser(req, res) {
             user: sanitizeUser(user),
         });
     } catch (error) {
-        if (error.code === 11000) {
-            return res.status(409).json({
-                message: "A user with this email already exists",
-            });
-        }
-
-        console.error("Create user error:", error);
-
-        if (error.name === "ValidationError") {
-            return res.status(400).json({
-                message: "Invalid user data",
-                errors: error.message,
-            });
-        }
-
-        return res.status(500).json({
-            message: "Internal Server Error",
-        });
+        return handleUserWriteError(error, res, "Create user");
     }
 }
 
@@ -189,24 +193,7 @@ export async function updateUser(req, res) {
             user: sanitizeUser(user),
         });
     } catch (error) {
-        if (error.code === 11000) {
-            return res.status(409).json({
-                message: "A user with this email already exists",
-            });
-        }
-
-        console.error("Update user error:", error);
-
-        if (error.name === "ValidationError") {
-            return res.status(400).json({
-                message: "Invalid user data",
-                errors: error.message,
-            });
-        }
-
-        return res.status(500).json({
-            message: "Internal Server Error",
-        });
+        return handleUserWriteError(error, res, "Update user");
     }
 }
 

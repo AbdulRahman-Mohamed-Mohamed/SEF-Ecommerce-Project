@@ -211,6 +211,12 @@ export const cancelOrder = async (req, res) => {
             return order;
         });
 
+        if (!order) {
+            const error = new Error("Order cancellation failed");
+            error.statusCode = 500;
+            throw error;
+        }
+
         let emailSent = false;
 
         try {
