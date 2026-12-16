@@ -50,7 +50,7 @@ app.use("/api/users", adminUserRoutes);
 app.use("/api/products", productRoutes);
 
 // Admin Product Routes
-app.use("/api/admin/products", adminProductRoutes);
+app.use("/api/products", adminProductRoutes);
 
 // Customer Cart Routes
 app.use("/api/carts", cartRoutes);
