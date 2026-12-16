@@ -195,6 +195,18 @@ export async function updateOrderStatus(req, res) {
                 }
             }
 
+            // Process refund when the order is returned
+            if (status === "returned") {
+                if (order.paymentStatus !== "paid") {
+                    const error = new Error("Only paid orders can be refunded");
+                    error.statusCode = 409;
+                    throw error;
+                }
+
+                order.paymentStatus = "refunded";
+                order.refundedAt = new Date();
+            }
+
             order.status = status;
 
             await order.save({ session });

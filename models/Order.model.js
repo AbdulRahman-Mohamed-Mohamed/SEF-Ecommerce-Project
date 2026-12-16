@@ -154,6 +154,10 @@ const orderSchema = new Schema(
         cancelledAt: {
             type: Date,
         },
+        refundedAt: {
+            type: Date,
+            default: null,
+        },
         customerNote: {
             type: String,
             maxlength: 1000,

@@ -7,6 +7,18 @@ export async function getDashboardStats(req, res) {
     try {
         const today = new Date();
 
+        const currentMonthStart = new Date(
+            Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1),
+        );
+
+        const nextMonthStart = new Date(
+            Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1),
+        );
+
+        const lastMonthStart = new Date(
+            Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1),
+        );
+
         const startDate = new Date(
             Date.UTC(
                 today.getUTCFullYear(),
@@ -29,6 +41,7 @@ export async function getDashboardStats(req, res) {
             ordersByStatus,
             topProducts,
             dailyRevenueResult,
+            dailyOrdersResult,
             latestOrders,
             totalCustomers,
             totalProducts,
@@ -37,14 +50,55 @@ export async function getDashboardStats(req, res) {
             Order.aggregate([
                 {
                     $facet: {
-                        paidOrders: [
-                            { $match: { paymentStatus: "paid" } },
+                        allTimeRevenue: [
+                            {
+                                $match: {
+                                    paymentStatus: "paid",
+                                    status: { $ne: "returned" },
+                                },
+                            },
                             {
                                 $group: {
                                     _id: null,
-                                    totalRevenue: {
-                                        $sum: { $ifNull: ["$totalPrice", 0] },
+                                    total: { $sum: "$totalPrice" },
+                                },
+                            },
+                        ],
+
+                        currentMonthRevenue: [
+                            {
+                                $match: {
+                                    paymentStatus: "paid",
+                                    status: { $ne: "returned" },
+                                    paidAt: {
+                                        $gte: currentMonthStart,
+                                        $lt: nextMonthStart,
                                     },
+                                },
+                            },
+                            {
+                                $group: {
+                                    _id: null,
+                                    total: { $sum: "$totalPrice" },
+                                },
+                            },
+                        ],
+
+                        lastMonthRevenue: [
+                            {
+                                $match: {
+                                    paymentStatus: "paid",
+                                    status: { $ne: "returned" },
+                                    paidAt: {
+                                        $gte: lastMonthStart,
+                                        $lt: currentMonthStart,
+                                    },
+                                },
+                            },
+                            {
+                                $group: {
+                                    _id: null,
+                                    total: { $sum: "$totalPrice" },
                                 },
                             },
                         ],
@@ -53,11 +107,31 @@ export async function getDashboardStats(req, res) {
                 {
                     $project: {
                         _id: 0,
+
                         totalRevenue: {
+                            $ifNull: [
+                                { $arrayElemAt: ["$allTimeRevenue.total", 0] },
+                                0,
+                            ],
+                        },
+
+                        currentMonthRevenue: {
                             $ifNull: [
                                 {
                                     $arrayElemAt: [
-                                        "$paidOrders.totalRevenue",
+                                        "$currentMonthRevenue.total",
+                                        0,
+                                    ],
+                                },
+                                0,
+                            ],
+                        },
+
+                        lastMonthRevenue: {
+                            $ifNull: [
+                                {
+                                    $arrayElemAt: [
+                                        "$lastMonthRevenue.total",
                                         0,
                                     ],
                                 },
@@ -82,18 +156,37 @@ export async function getDashboardStats(req, res) {
             Order.aggregate([
                 {
                     $match: {
+                        paymentStatus: "paid",
                         status: { $nin: ["cancelled", "returned"] },
                     },
                 },
-                { $unwind: "$items" },
+                {
+                    $unwind: "$items",
+                },
                 {
                     $group: {
                         _id: "$items.product",
-                        totalSold: { $sum: "$items.quantity" },
+
+                        totalSold: {
+                            $sum: "$items.quantity",
+                        },
+
+                        totalRevenue: {
+                            $sum: {
+                                $multiply: ["$items.price", "$items.quantity"],
+                            },
+                        },
                     },
                 },
-                { $sort: { totalSold: -1 } },
-                { $limit: 5 },
+                {
+                    $sort: {
+                        totalSold: -1,
+                        totalRevenue: -1,
+                    },
+                },
+                {
+                    $limit: 5,
+                },
                 {
                     $lookup: {
                         from: "products",
@@ -121,6 +214,7 @@ export async function getDashboardStats(req, res) {
                         },
                         price: "$product.price",
                         totalSold: 1,
+                        totalRevenue: 1,
                     },
                 },
             ]),
@@ -129,6 +223,31 @@ export async function getDashboardStats(req, res) {
                 {
                     $match: {
                         paymentStatus: "paid",
+                        status: { $ne: "returned" },
+                        paidAt: {
+                            $gte: startDate,
+                            $lt: endDate,
+                        },
+                    },
+                },
+                {
+                    $group: {
+                        _id: {
+                            $dateToString: {
+                                format: "%Y-%m-%d",
+                                date: "$paidAt",
+                                timezone: "UTC",
+                            },
+                        },
+                        revenue: { $sum: "$totalPrice" },
+                    },
+                },
+                { $sort: { _id: 1 } },
+            ]),
+
+            Order.aggregate([
+                {
+                    $match: {
                         createdAt: {
                             $gte: startDate,
                             $lt: endDate,
@@ -144,10 +263,12 @@ export async function getDashboardStats(req, res) {
                                 timezone: "UTC",
                             },
                         },
-                        revenue: { $sum: "$totalPrice" },
+                        count: { $sum: 1 },
                     },
                 },
-                { $sort: { _id: 1 } },
+                {
+                    $sort: { _id: 1 },
+                },
             ]),
 
             Order.find()
@@ -166,9 +287,47 @@ export async function getDashboardStats(req, res) {
             Product.countDocuments({ isActive: true }),
         ]);
 
+        const {
+            totalRevenue = 0,
+            currentMonthRevenue = 0,
+            lastMonthRevenue = 0,
+        } = revenueResult[0] || {};
+
+        const revenueGrowthPercentage =
+            lastMonthRevenue === 0
+                ? null
+                : Number(
+                      (
+                          ((currentMonthRevenue - lastMonthRevenue) /
+                              lastMonthRevenue) *
+                          100
+                      ).toFixed(2),
+                  );
+
         const revenueMap = new Map(
             dailyRevenueResult.map(({ _id, revenue }) => [_id, revenue]),
         );
+
+        const dailyOrdersMap = new Map(
+            dailyOrdersResult.map(({ _id, count }) => [_id, count]),
+        );
+
+        const dailyOrders = Array.from({ length: 7 }, (_, index) => {
+            const date = new Date(
+                Date.UTC(
+                    today.getUTCFullYear(),
+                    today.getUTCMonth(),
+                    today.getUTCDate() - 6 + index,
+                ),
+            );
+
+            const dateString = date.toISOString().slice(0, 10);
+
+            return {
+                date: dateString,
+                count: dailyOrdersMap.get(dateString) ?? 0,
+            };
+        });
 
         const dailyRevenue = Array.from({ length: 7 }, (_, index) => {
             const date = new Date(
@@ -206,8 +365,12 @@ export async function getDashboardStats(req, res) {
         return res.status(200).json({
             message: "Dashboard statistics retrieved successfully",
             stats: {
-                revenue: revenueResult[0]?.totalRevenue ?? 0,
-
+                revenue: totalRevenue,
+                monthlyRevenue: {
+                    currentMonth: currentMonthRevenue,
+                    lastMonth: lastMonthRevenue,
+                    growthPercentage: revenueGrowthPercentage,
+                },
                 orders: {
                     total: totalOrders,
                     byStatus: statusCounts,
@@ -215,6 +378,7 @@ export async function getDashboardStats(req, res) {
 
                 topProducts,
                 dailyRevenue,
+                dailyOrders,
                 recentOrders: latestOrders,
                 totalCustomers,
 
