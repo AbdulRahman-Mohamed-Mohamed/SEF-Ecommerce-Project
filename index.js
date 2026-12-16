@@ -4,6 +4,7 @@ import express from "express";
 import connectDB from "./DB/mongoose.js";
 
 import authRoutes from "./routes/auth.routes.js";
+import { apiLimiter } from "./middlewares/rateLimiter.middleware.js";
 
 import userRoutes from "./routes/user.routes.js";
 import adminUserRoutes from "./routes/admin.user.routes.js";
@@ -26,6 +27,9 @@ const app = express();
 app.disable("x-powered-by");
 
 const PORT = process.env.PORT || 5000;
+
+// Global API Rate Limiter
+app.use("/api", apiLimiter);
 
 // Middlewares
 app.use(express.json());
