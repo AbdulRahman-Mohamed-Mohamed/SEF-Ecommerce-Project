@@ -5,19 +5,18 @@ const storage = multer.memoryStorage();
 
 // Allow only supported image formats
 const fileFilter = (req, file, callback) => {
-    const allowedMimeTypes = [
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-    ];
+    const allowedMimeTypes = ["image/jpeg", "image/png", "image/webp"];
 
     if (allowedMimeTypes.includes(file.mimetype)) {
         callback(null, true);
     } else {
-        callback(
-            new Error("Only JPEG, JPG, PNG, and WEBP images are allowed"),
-            false
+        const error = new Error(
+            "Only JPEG, JPG, PNG, and WEBP images are allowed",
         );
+
+        error.statusCode = 400;
+
+        callback(error);
     }
 };
 

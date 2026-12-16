@@ -6,20 +6,20 @@ const requiredEnvVars = [
     "CLOUDINARY_API_SECRET",
 ];
 
-const missingEnvVars = requiredEnvVars.filter(
-    (key) => !process.env[key]
-);
+const missingEnvVars = requiredEnvVars.filter((key) => !process.env[key]);
 
-if (missingEnvVars.length > 0) {
+if (missingEnvVars.length > 0 && process.env.NODE_ENV !== "test") {
     throw new Error(
-        `Missing Cloudinary environment variables: ${missingEnvVars.join(", ")}`
+        `Missing Cloudinary environment variables: ${missingEnvVars.join(", ")}`,
     );
 }
 
-cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+if (missingEnvVars.length === 0) {
+    cloudinary.config({
+        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+        api_key: process.env.CLOUDINARY_API_KEY,
+        api_secret: process.env.CLOUDINARY_API_SECRET,
+    });
+}
 
 export default cloudinary;

@@ -142,3 +142,14 @@ export const addProductReviewSchema = Joi.object({
     rating: Joi.number().integer().min(1).max(5).required(),
     comment: Joi.string().trim().max(200).allow(""),
 }).unknown(false);
+
+// Product route params validation
+export const productIdParamsSchema = Joi.object({
+    id: Joi.string().hex().length(24).required(),
+}).unknown(false);
+
+// Product review route params validation
+export const productReviewParamsSchema = Joi.object({
+    id: Joi.string().hex().length(24).required(),
+    rid: Joi.string().hex().length(24).required(),
+}).unknown(false);

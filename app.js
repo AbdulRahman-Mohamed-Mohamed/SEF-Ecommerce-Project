@@ -1,5 +1,8 @@
 import express from "express";
 
+import notFound from "./middlewares/notFound.middleware.js";
+import errorHandler from "./middlewares/error.middleware.js";
+
 import authRoutes from "./routes/auth.routes.js";
 import { apiLimiter } from "./middlewares/rateLimiter.middleware.js";
 
@@ -64,13 +67,19 @@ app.use("/api/wishlists", wishlistRoutes);
 // Admin Wishlist Routes
 app.use("/api/admin", adminWishlistRoutes);
 
+// Admin Dashboard Routes
+app.use("/api/admin", adminDashboardRoutes);
+
 // Order Routes
 app.use("/api/orders", orderRoutes);
 
 // Admin Order Routes
-app.use("/api/admin/orders", adminOrderRoutes);
+app.use("/api/admin", adminOrderRoutes);
 
-// Admin Dashboard Routes
-app.use("/api/admin", adminDashboardRoutes);
+// Handle requests to undefined routes
+app.use(notFound);
+
+// Global Error Handler (must be the last middleware)
+app.use(errorHandler);
 
 export default app;

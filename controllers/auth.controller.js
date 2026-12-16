@@ -33,7 +33,8 @@ export const sendRegisterOtp = async (req, res) => {
 
             if (elapsedTime < 60 * 1000) {
                 return res.status(429).json({
-                    message: "Please wait 60 seconds before requesting another OTP.",
+                    message:
+                        "Please wait 60 seconds before requesting another OTP.",
                 });
             }
         }
@@ -71,14 +72,15 @@ export const sendRegisterOtp = async (req, res) => {
                     },
                 },
                 {
-                    new: true,
+                    returnDocument: "after",
                     runValidators: true,
-                }
+                },
             );
 
             if (!otpRecord) {
                 return res.status(429).json({
-                    message: "Please wait 60 seconds before requesting another OTP.",
+                    message:
+                        "Please wait 60 seconds before requesting another OTP.",
                 });
             }
         } else {
@@ -99,7 +101,8 @@ export const sendRegisterOtp = async (req, res) => {
             } catch (error) {
                 if (error.code === 11000) {
                     return res.status(429).json({
-                        message: "Please wait 60 seconds before requesting another OTP.",
+                        message:
+                            "Please wait 60 seconds before requesting another OTP.",
                     });
                 }
 
@@ -139,7 +142,6 @@ export const sendRegisterOtp = async (req, res) => {
         return res.status(200).json({
             message: "OTP sent successfully. Please check your email.",
         });
-
     } catch (error) {
         console.error("Register OTP Error:", error);
 
@@ -154,7 +156,6 @@ export const sendRegisterOtp = async (req, res) => {
         });
     }
 };
-
 
 // Verify registration OTP
 export const verifyRegisterOtp = async (req, res) => {
@@ -188,15 +189,13 @@ export const verifyRegisterOtp = async (req, res) => {
         // Check maximum attempts
         if (otpRecord.attempts >= 5) {
             return res.status(429).json({
-                message: "Maximum OTP attempts reached. Please request a new OTP.",
+                message:
+                    "Maximum OTP attempts reached. Please request a new OTP.",
             });
         }
 
         // Compare submitted OTP with hashed OTP
-        const isOtpValid = await bcryptjs.compare(
-            otp,
-            otpRecord.otp
-        );
+        const isOtpValid = await bcryptjs.compare(otp, otpRecord.otp);
 
         // Handle incorrect OTP atomically
         if (!isOtpValid) {
@@ -212,20 +211,22 @@ export const verifyRegisterOtp = async (req, res) => {
                     $inc: { attempts: 1 },
                 },
                 {
-                    new: true,
-                }
+                    returnDocument: "after",
+                },
             );
 
             // OTP changed, expired, or attempts already reached
             if (!updatedOtp) {
                 return res.status(429).json({
-                    message: "Maximum OTP attempts reached or OTP is no longer valid.",
+                    message:
+                        "Maximum OTP attempts reached or OTP is no longer valid.",
                 });
             }
 
             if (updatedOtp.attempts >= 5) {
                 return res.status(429).json({
-                    message: "Maximum OTP attempts reached. Please request a new OTP.",
+                    message:
+                        "Maximum OTP attempts reached. Please request a new OTP.",
                 });
             }
 
@@ -237,11 +238,7 @@ export const verifyRegisterOtp = async (req, res) => {
         // Check registration data
         const userData = otpRecord.userData;
 
-        if (
-            !userData ||
-            !userData.username ||
-            !userData.hashedPassword
-        ) {
+        if (!userData || !userData.username || !userData.hashedPassword) {
             return res.status(400).json({
                 message: "Registration data is missing. Please register again.",
             });
@@ -278,12 +275,12 @@ export const verifyRegisterOtp = async (req, res) => {
                         attempts: { $lt: 5 },
                         expiresAt: { $gt: new Date() },
                     },
-                    { session }
+                    { session },
                 );
 
                 if (!consumedOtp) {
                     const error = new Error(
-                        "OTP is invalid, expired, or already used."
+                        "OTP is invalid, expired, or already used.",
                     );
 
                     error.code = "OTP_INVALID";
@@ -317,7 +314,6 @@ export const verifyRegisterOtp = async (req, res) => {
                 isVerified: newUser.isVerified,
             },
         });
-
     } catch (error) {
         console.error("Verify Register OTP Error:", error);
 
@@ -338,7 +334,6 @@ export const verifyRegisterOtp = async (req, res) => {
         });
     }
 };
-
 
 // Send Forgot Password OTP
 export const sendForgotPasswordOtp = async (req, res) => {
@@ -398,9 +393,9 @@ export const sendForgotPasswordOtp = async (req, res) => {
                     },
                 },
                 {
-                    new: true,
+                    returnDocument: "after",
                     runValidators: true,
-                }
+                },
             );
 
             if (!otpRecord) {
@@ -454,7 +449,6 @@ export const sendForgotPasswordOtp = async (req, res) => {
         }
 
         return res.status(200).json(genericResponse);
-
     } catch (error) {
         console.error("Send Forgot Password OTP Error:", error);
 
@@ -463,7 +457,6 @@ export const sendForgotPasswordOtp = async (req, res) => {
         });
     }
 };
-
 
 // Verify Forgot Password OTP
 export const verifyForgotPasswordOtp = async (req, res) => {
@@ -495,14 +488,12 @@ export const verifyForgotPasswordOtp = async (req, res) => {
 
         if (otpRecord.attempts >= 5) {
             return res.status(429).json({
-                message: "Maximum OTP attempts reached. Please request a new OTP.",
+                message:
+                    "Maximum OTP attempts reached. Please request a new OTP.",
             });
         }
 
-        const isOtpValid = await bcryptjs.compare(
-            otp,
-            otpRecord.otp
-        );
+        const isOtpValid = await bcryptjs.compare(otp, otpRecord.otp);
 
         if (!isOtpValid) {
             const updatedOtp = await OTP.findOneAndUpdate(
@@ -517,8 +508,8 @@ export const verifyForgotPasswordOtp = async (req, res) => {
                     $inc: { attempts: 1 },
                 },
                 {
-                    new: true,
-                }
+                    returnDocument: "after",
+                },
             );
 
             if (!updatedOtp) {
@@ -529,7 +520,8 @@ export const verifyForgotPasswordOtp = async (req, res) => {
 
             if (updatedOtp.attempts >= 5) {
                 return res.status(429).json({
-                    message: "Maximum OTP attempts reached. Please request a new OTP.",
+                    message:
+                        "Maximum OTP attempts reached. Please request a new OTP.",
                 });
             }
 
@@ -542,9 +534,7 @@ export const verifyForgotPasswordOtp = async (req, res) => {
         const resetToken = randomBytes(32).toString("hex");
         const hashedResetToken = await bcryptjs.hash(resetToken, 10);
 
-        const resetTokenExpiresAt = new Date(
-            Date.now() + 5 * 60 * 1000
-        );
+        const resetTokenExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
 
         // Replace OTP with the hashed reset token
         const updatedOtp = await OTP.findOneAndUpdate(
@@ -563,8 +553,8 @@ export const verifyForgotPasswordOtp = async (req, res) => {
                 },
             },
             {
-                new: true,
-            }
+                returnDocument: "after",
+            },
         );
 
         if (!updatedOtp) {
@@ -578,7 +568,6 @@ export const verifyForgotPasswordOtp = async (req, res) => {
             resetToken,
             expiresIn: 300,
         });
-
     } catch (error) {
         console.error("Verify Forgot Password OTP Error:", error);
 
@@ -587,7 +576,6 @@ export const verifyForgotPasswordOtp = async (req, res) => {
         });
     }
 };
-
 
 // Reset Password
 export const resetPassword = async (req, res) => {
@@ -607,10 +595,7 @@ export const resetPassword = async (req, res) => {
         }
 
         // Verify temporary reset token
-        const isTokenValid = await bcryptjs.compare(
-            resetToken,
-            otpRecord.otp
-        );
+        const isTokenValid = await bcryptjs.compare(resetToken, otpRecord.otp);
 
         if (!isTokenValid) {
             return res.status(400).json({
@@ -631,7 +616,7 @@ export const resetPassword = async (req, res) => {
                         otp: otpRecord.otp,
                         expiresAt: { $gt: new Date() },
                     },
-                    { session }
+                    { session },
                 );
 
                 if (!consumedOtp) {
@@ -658,7 +643,6 @@ export const resetPassword = async (req, res) => {
 
                 await user.save({ session });
             });
-
         } finally {
             await session.endSession();
         }
@@ -666,7 +650,6 @@ export const resetPassword = async (req, res) => {
         return res.status(200).json({
             message: "Password reset successfully. Please login again.",
         });
-
     } catch (error) {
         console.error("Reset Password Error:", error);
 

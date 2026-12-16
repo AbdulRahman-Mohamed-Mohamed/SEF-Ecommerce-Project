@@ -160,7 +160,7 @@ export const cancelOrder = async (req, res) => {
                     },
                 },
                 {
-                    new: true,
+                    returnDocument: "after",
                     session,
                 },
             );
