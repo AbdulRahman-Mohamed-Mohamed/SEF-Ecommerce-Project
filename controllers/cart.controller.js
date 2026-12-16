@@ -88,6 +88,32 @@ export async function getCart(req, res) {
     try {
         const cart = await findOrCreateCart(req.user._id);
 
+        const existingProducts = await Product.find({
+            _id: {
+                $in: cart.items.map((item) => item.product),
+            },
+        })
+            .select("_id")
+            .lean();
+
+        const existingProductIds = new Set(
+            existingProducts.map((product) => product._id.toString()),
+        );
+
+        const originalItemCount = cart.items.length;
+
+        cart.items = cart.items.filter((item) =>
+            existingProductIds.has(item.product.toString()),
+        );
+
+        if (cart.items.length !== originalItemCount) {
+            if (cart.items.length === 0) {
+                cart.coupon = null;
+            }
+
+            await cart.save();
+        }
+
         return res.status(200).json({
             message: "Cart retrieved successfully",
             cart,
@@ -231,9 +257,9 @@ export async function updateCartItem(req, res) {
                         _id: productId,
                         ...(stockDifference > 0
                             ? {
-                                  isActive: true,
-                                  stock: { $gte: stockDifference },
-                              }
+                                isActive: true,
+                                stock: { $gte: stockDifference },
+                            }
                             : {}),
                     },
                     {
@@ -301,15 +327,11 @@ export async function removeFromCart(req, res) {
             const removedQuantity = cart.items[itemIndex].quantity;
 
             // 4. Restore the quantity to product stock
-            const stockUpdate = await Product.updateOne(
+            await Product.updateOne(
                 { _id: productId },
                 { $inc: { stock: removedQuantity } },
                 { session },
             );
-
-            if (stockUpdate.matchedCount === 0) {
-                throw createHttpError(404, "Product not found");
-            }
 
             // 5. Remove the item from the cart
             cart.items.splice(itemIndex, 1);
@@ -444,18 +466,11 @@ export async function clearCart(req, res) {
 
             // 2. Restore stock for every cart item
             for (const item of cart.items) {
-                const stockUpdate = await Product.updateOne(
+                await Product.updateOne(
                     { _id: item.product },
                     { $inc: { stock: item.quantity } },
                     { session },
                 );
-
-                if (stockUpdate.matchedCount === 0) {
-                    throw createHttpError(
-                        404,
-                        `Product not found: ${item.product}`,
-                    );
-                }
             }
 
             // 3. Clear all cart items

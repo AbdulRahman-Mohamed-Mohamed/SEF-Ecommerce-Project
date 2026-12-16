@@ -247,8 +247,8 @@ export async function updateOrderStatus(req, res) {
             message: !statusChanged
                 ? "Order status is already up to date"
                 : emailSent
-                  ? "Order status updated successfully. Email sent successfully."
-                  : "Order status updated successfully, but the email could not be sent.",
+                ? "Order status updated successfully. Email sent successfully."
+                : "Order status updated successfully, but the email could not be sent.",
             emailSent,
             order,
         });
