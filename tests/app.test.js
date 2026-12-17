@@ -54,6 +54,64 @@ async function createAuthenticatedUser(userData) {
     return { user, token };
 }
 
+// Create a reusable shipping address for order tests
+function createTestShippingAddress() {
+    return {
+        fullName: "Test Customer",
+        phone: "01000000000",
+        country: "Egypt",
+        city: "Cairo",
+        address: "Test Street",
+        postalCode: "12345",
+    };
+}
+
+// Create an order with configurable test data
+async function createTestOrder({
+    userId,
+    productId = new mongoose.Types.ObjectId(),
+    productName = "Test Product",
+    productImage = "https://example.com/product.jpg",
+    quantity = 1,
+    status = "pending",
+    paymentMethod,
+    paymentStatus,
+    subtotal = 100,
+    shippingFee = 50,
+    tax = 14,
+    totalPrice = 164,
+    productPrice = 100,
+}) {
+    return Order.create({
+        user: userId,
+        items: [
+            {
+                product: productId,
+                name: productName,
+                price: productPrice,
+                quantity,
+                image: productImage,
+            },
+        ],
+        shippingAddress: createTestShippingAddress(),
+        paymentMethod,
+        paymentStatus,
+        subtotal,
+        shippingFee,
+        tax,
+        totalPrice,
+        status,
+    });
+}
+
+// Send an admin order status update request
+function updateTestOrderStatus({ orderId, token, status }) {
+    return request(app)
+        .patch(`/api/admin/${orderId}/status`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ status });
+}
+
 before(async () => {
     mongoServer = await MongoMemoryReplSet.create({
         replSet: {
@@ -498,38 +556,15 @@ test("Admin should not skip order status transitions", async () => {
         role: "admin",
     });
 
-    const order = await Order.create({
-        user: admin._id,
-        items: [
-            {
-                product: new mongoose.Types.ObjectId(),
-                name: "Test Product",
-                price: 100,
-                quantity: 1,
-                image: "https://example.com/product.jpg",
-            },
-        ],
-        shippingAddress: {
-            fullName: "Test Customer",
-            phone: "01000000000",
-            country: "Egypt",
-            city: "Cairo",
-            address: "Test Street",
-            postalCode: "12345",
-        },
-        subtotal: 100,
-        shippingFee: 50,
-        tax: 14,
-        totalPrice: 164,
-        status: "pending",
+    const order = await createTestOrder({
+        userId: admin._id,
     });
 
-    const response = await request(app)
-        .patch(`/api/admin/${order._id}/status`)
-        .set("Authorization", `Bearer ${token}`)
-        .send({
-            status: "shipped",
-        });
+    const response = await updateTestOrderStatus({
+        orderId: order._id,
+        token,
+        status: "shipped",
+    });
 
     assert.equal(response.status, 400);
 
@@ -561,38 +596,23 @@ test("Admin cancellation should restore product stock", async () => {
         createdBy: admin._id,
     });
 
-    const order = await Order.create({
-        user: admin._id,
-        items: [
-            {
-                product: product._id,
-                name: product.name,
-                price: product.price,
-                quantity: 2,
-                image: product.images[0].url,
-            },
-        ],
-        shippingAddress: {
-            fullName: "Test Customer",
-            phone: "01000000000",
-            country: "Egypt",
-            city: "Cairo",
-            address: "Test Street",
-            postalCode: "12345",
-        },
+    const order = await createTestOrder({
+        userId: admin._id,
+        productId: product._id,
+        productName: product.name,
+        productImage: product.images[0].url,
+        productPrice: product.price,
+        quantity: 2,
         subtotal: 200,
-        shippingFee: 50,
         tax: 28,
         totalPrice: 278,
-        status: "pending",
     });
 
-    const response = await request(app)
-        .patch(`/api/admin/${order._id}/status`)
-        .set("Authorization", `Bearer ${token}`)
-        .send({
-            status: "cancelled",
-        });
+    const response = await updateTestOrderStatus({
+        orderId: order._id,
+        token,
+        status: "cancelled",
+    });
 
     assert.equal(response.status, 200);
 
@@ -612,40 +632,20 @@ test("Delivering a cash order should mark payment as paid", async () => {
         role: "admin",
     });
 
-    const order = await Order.create({
-        user: admin._id,
-        items: [
-            {
-                product: new mongoose.Types.ObjectId(),
-                name: "Delivery Test Product",
-                price: 100,
-                quantity: 1,
-                image: "https://example.com/delivery-product.jpg",
-            },
-        ],
-        shippingAddress: {
-            fullName: "Test Customer",
-            phone: "01000000000",
-            country: "Egypt",
-            city: "Cairo",
-            address: "Test Street",
-            postalCode: "12345",
-        },
+    const order = await createTestOrder({
+        userId: admin._id,
+        productName: "Delivery Test Product",
+        productImage: "https://example.com/delivery-product.jpg",
+        status: "shipped",
         paymentMethod: "cash",
         paymentStatus: "pending",
-        subtotal: 100,
-        shippingFee: 50,
-        tax: 14,
-        totalPrice: 164,
-        status: "shipped",
     });
 
-    const response = await request(app)
-        .patch(`/api/admin/${order._id}/status`)
-        .set("Authorization", `Bearer ${token}`)
-        .send({
-            status: "delivered",
-        });
+    const response = await updateTestOrderStatus({
+        orderId: order._id,
+        token,
+        status: "delivered",
+    });
 
     assert.equal(response.status, 200);
 
@@ -664,40 +664,20 @@ test("Admin should not return an unpaid order", async () => {
         role: "admin",
     });
 
-    const order = await Order.create({
-        user: admin._id,
-        items: [
-            {
-                product: new mongoose.Types.ObjectId(),
-                name: "Return Test Product",
-                price: 100,
-                quantity: 1,
-                image: "https://example.com/return-product.jpg",
-            },
-        ],
-        shippingAddress: {
-            fullName: "Test Customer",
-            phone: "01000000000",
-            country: "Egypt",
-            city: "Cairo",
-            address: "Test Street",
-            postalCode: "12345",
-        },
+    const order = await createTestOrder({
+        userId: admin._id,
+        productName: "Return Test Product",
+        productImage: "https://example.com/return-product.jpg",
+        status: "delivered",
         paymentMethod: "cash",
         paymentStatus: "pending",
-        subtotal: 100,
-        shippingFee: 50,
-        tax: 14,
-        totalPrice: 164,
-        status: "delivered",
     });
 
-    const response = await request(app)
-        .patch(`/api/admin/${order._id}/status`)
-        .set("Authorization", `Bearer ${token}`)
-        .send({
-            status: "returned",
-        });
+    const response = await updateTestOrderStatus({
+        orderId: order._id,
+        token,
+        status: "returned",
+    });
 
     assert.equal(response.status, 409);
     assert.equal(response.body.message, "Only paid orders can be refunded");
