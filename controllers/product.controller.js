@@ -162,7 +162,10 @@ export const getProductById = async (req, res) => {
             });
         }
 
-        const product = await Product.findById(id);
+        const product = await Product.findOne({
+            _id: id,
+            isActive: true,
+        });
 
         if (!product) {
             return res.status(404).json({
@@ -317,9 +320,10 @@ export async function getProductReviews(req, res) {
     try {
         const { id } = req.params;
 
-        const product = await Product.findById(id).select(
-            "reviews averageRating numReviews",
-        );
+        const product = await Product.findOne({
+            _id: id,
+            isActive: true,
+        }).select("reviews averageRating numReviews");
 
         if (!product) {
             return res.status(404).json({

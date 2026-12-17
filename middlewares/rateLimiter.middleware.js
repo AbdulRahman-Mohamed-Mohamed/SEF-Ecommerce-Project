@@ -1,5 +1,16 @@
 import { rateLimit } from "express-rate-limit";
 
+// General API rate limiter
+export const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 100,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        message: "Too many requests. Please try again later.",
+    },
+});
+
 // Rate limiter for sending registration OTP
 export const sendOtpLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -40,7 +51,8 @@ export const forgotPasswordOtpLimiter = rateLimit({
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: {
-        message: "Too many password reset OTP requests. Please try again later.",
+        message:
+            "Too many password reset OTP requests. Please try again later.",
     },
 });
 
@@ -51,7 +63,8 @@ export const forgotPasswordVerifyLimiter = rateLimit({
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: {
-        message: "Too many password reset verification attempts. Please try again later.",
+        message:
+            "Too many password reset verification attempts. Please try again later.",
     },
 });
 

@@ -16,6 +16,8 @@ import {
     productQuerySchema,
     productSearchSchema,
     addProductReviewSchema,
+    productIdParamsSchema,
+    productReviewParamsSchema,
 } from "../validation/product.validation.js";
 
 const router = express.Router();
@@ -27,20 +29,30 @@ router.get("/", validate(productQuerySchema, "query"), getAllProducts);
 router.get("/search", validate(productSearchSchema, "query"), searchProducts);
 
 // Get product by ID - Public
-router.get("/:id", getProductById);
+router.get("/:id", validate(productIdParamsSchema, "params"), getProductById);
 
 // Add a product review
 router.post(
     "/:id/reviews",
     protect,
+    validate(productIdParamsSchema, "params"),
     validate(addProductReviewSchema),
     addProductReview,
 );
 
 // Delete a product review
-router.delete("/:id/reviews/:rid", protect, deleteProductReview);
+router.delete(
+    "/:id/reviews/:rid",
+    protect,
+    validate(productReviewParamsSchema, "params"),
+    deleteProductReview,
+);
 
 // Get all product reviews
-router.get("/:id/reviews", getProductReviews);
+router.get(
+    "/:id/reviews",
+    validate(productIdParamsSchema, "params"),
+    getProductReviews,
+);
 
 export default router;

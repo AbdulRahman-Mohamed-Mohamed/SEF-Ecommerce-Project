@@ -15,7 +15,7 @@ export const getMyWishlist = async (req, res) => {
                 },
             },
             {
-                new: true,
+                returnDocument: "after",
                 upsert: true,
                 setDefaultsOnInsert: true,
             },
@@ -60,7 +60,7 @@ export const addToWishlist = async (req, res) => {
                     },
                 },
                 {
-                    new: true,
+                    returnDocument: "after",
                     upsert: true,
                     setDefaultsOnInsert: true,
                     runValidators: true,
@@ -81,7 +81,7 @@ export const addToWishlist = async (req, res) => {
                     },
                 },
                 {
-                    new: true,
+                    returnDocument: "after",
                     runValidators: true,
                 },
             );
@@ -119,7 +119,7 @@ export const removeFromWishlist = async (req, res) => {
                 },
             },
             {
-                new: true,
+                returnDocument: "after",
             },
         );
 
@@ -156,7 +156,7 @@ export const clearWishlist = async (req, res) => {
                 },
             },
             {
-                new: true,
+                returnDocument: "after",
                 upsert: true,
                 setDefaultsOnInsert: true,
             },

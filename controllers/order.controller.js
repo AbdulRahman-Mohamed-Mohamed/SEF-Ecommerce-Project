@@ -1,3 +1,8 @@
+import {
+    sendOrderConfirmationEmail,
+    sendOrderStatusEmail,
+} from "../utils/sendEmail.js";
+
 import Product from "../models/Product.model.js";
 import Order from "../models/Order.model.js";
 import Cart from "../models/Cart.model.js";
@@ -105,8 +110,25 @@ export const createOrder = async (req, res) => {
             return order;
         });
 
+        let emailSent = false;
+
+        try {
+            await sendOrderConfirmationEmail({
+                to: req.user.email,
+                customerName: req.user.username,
+                order,
+            });
+
+            emailSent = true;
+        } catch (emailError) {
+            console.error("Order confirmation email failed:", emailError);
+        }
+
         return res.status(201).json({
-            message: "Order created successfully",
+            message: emailSent
+                ? "Order created successfully. Confirmation email sent."
+                : "Order created successfully, but the confirmation email could not be sent.",
+            emailSent,
             order,
         });
     } catch (error) {
@@ -138,7 +160,7 @@ export const cancelOrder = async (req, res) => {
                     },
                 },
                 {
-                    new: true,
+                    returnDocument: "after",
                     session,
                 },
             );
@@ -177,18 +199,44 @@ export const cancelOrder = async (req, res) => {
                     },
                 );
 
+                // The product may have been deleted after the order was created.
+                // There is no stock document to restore in that case.
                 if (!updatedProduct) {
-                    const error = new Error("Product Not Found");
-                    error.statusCode = 404;
-                    throw error;
+                    console.warn(
+                        `Cannot restore stock: product ${item.product} no longer exists.`,
+                    );
                 }
             }
 
             return order;
         });
 
+        if (!order) {
+            const error = new Error("Order cancellation failed");
+            error.statusCode = 500;
+            throw error;
+        }
+
+        let emailSent = false;
+
+        try {
+            await sendOrderStatusEmail({
+                to: req.user.email,
+                customerName: req.user.username,
+                orderId: order._id,
+                status: order.status,
+            });
+
+            emailSent = true;
+        } catch (emailError) {
+            console.error("Order cancellation email failed:", emailError);
+        }
+
         return res.status(200).json({
-            message: "Order cancelled successfully",
+            message: emailSent
+                ? "Order cancelled successfully. Email sent successfully."
+                : "Order cancelled successfully, but the email could not be sent.",
+            emailSent,
             order,
         });
     } catch (error) {

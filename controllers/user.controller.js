@@ -3,8 +3,9 @@ import User from "../models/User.model.js";
 // Get current user profile
 export async function getProfile(req, res) {
     try {
-        const user = await User.findById(req.user._id)
-            .select("-password -tokenVersion -resetPasswordToken -resetPasswordExpire");
+        const user = await User.findById(req.user._id).select(
+            "-password -tokenVersion -resetPasswordToken -resetPasswordExpire",
+        );
 
         if (!user) {
             return res.status(404).json({
@@ -28,12 +29,7 @@ export async function getProfile(req, res) {
 // Update current user profile
 export async function updateProfile(req, res) {
     try {
-        const allowedFields = [
-            "username",
-            "phone",
-            "avatar",
-            "addresses",
-        ];
+        const allowedFields = ["username", "phone", "avatar", "addresses"];
 
         const updates = {};
 
@@ -58,10 +54,12 @@ export async function updateProfile(req, res) {
             req.user._id,
             { $set: updates },
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true,
-            }
-        ).select("-password -tokenVersion -resetPasswordToken -resetPasswordExpire");
+            },
+        ).select(
+            "-password -tokenVersion -resetPasswordToken -resetPasswordExpire",
+        );
 
         if (!user) {
             return res.status(404).json({

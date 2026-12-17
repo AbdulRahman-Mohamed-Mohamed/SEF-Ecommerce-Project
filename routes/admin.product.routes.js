@@ -13,6 +13,7 @@ import validate from "../middlewares/validate.middleware.js";
 import {
     createProductSchema,
     updateProductSchema,
+    productIdParamsSchema,
 } from "../validation/product.validation.js";
 
 const router = express.Router();
@@ -32,12 +33,19 @@ router.put(
     "/update/:id",
     protect,
     adminOnly,
+    validate(productIdParamsSchema, "params"),
     uploadImages,
     validate(updateProductSchema),
     updateProduct,
 );
 
 // Delete product - Admin only
-router.delete("/:id", protect, adminOnly, deleteProduct);
+router.delete(
+    "/:id",
+    protect,
+    adminOnly,
+    validate(productIdParamsSchema, "params"),
+    deleteProduct
+);
 
 export default router;
